@@ -1,11 +1,11 @@
 // Fuel Log: open the app from the phone's own copy, then check for a newer one in the background.
 // Your data never passes through here: requests to Google Apps Script are left alone.
-const CACHE = 'fuel-v1';
+const CACHE = 'fuel-v2';   // v2 (1 Dec 2026): forces phones stuck on an old copy to take the latest page
 const PAGE = './index.html';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
-    .then((c) => c.addAll([PAGE, './icon.png', './manifest.webmanifest']))
+    .then((c) => c.addAll([new Request(PAGE, { cache: 'reload' }), './icon.png', './manifest.webmanifest']))
     .then(() => self.skipWaiting()));
 });
 
