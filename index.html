@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v3.4. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
+/* Fuel Log v3.5. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -390,6 +390,25 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 .dbar .m i { display: block; height: 100%; border-radius: 99px; }
 .dbar .v { text-align: right; font: 500 11px var(--f-mono); color: var(--ink-2); white-space: nowrap; }
 .dtip { font-size: 13px; color: var(--ink-2); }
+/* v3.5: weight state, dinner chat and voice */
+.ditem .g .st { display: block; margin-top: 3px; font: 800 10px/1.2 var(--f-mono); letter-spacing: .04em; text-transform: uppercase; border-radius: 6px; padding: 3px 5px; text-align: center; }
+.st.unc { background: var(--da); color: #2a1d00; }
+.st.coo { background: var(--dg); color: #04210f; }
+.st.sold { background: var(--surface-3); color: var(--ink); }
+.ditem .f .w { color: var(--ink-2); }
+.ditem .f .w b { color: var(--ink); }
+.dchat { display: grid; gap: 8px; }
+.dchat .msg { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.35; }
+.dchat .me { justify-self: end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 4px; }
+.dchat .ai { justify-self: start; background: var(--surface-2); border-bottom-left-radius: 4px; }
+.dreply { display: grid; gap: 8px; }
+.dreply textarea { min-height: 48px; }
+.dask { display: grid; gap: 10px; }
+.dask[hidden] { display: none; }
+.mic { width: 46px; height: 44px; padding: 0; justify-content: center; font-size: 19px; }
+.mic.live { background: var(--bad); color: #fff; animation: micp 1.2s ease-in-out infinite; }
+@keyframes micp { 50% { opacity: .65; } }
+.vhint { font-size: 12px; color: var(--muted); }
 
 .check input { width: 20px; height: 20px; }
 </style>
@@ -460,8 +479,10 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   <section class="card panel" id="dinnerCard" aria-label="Plan dinner">
     <div class="head"><h3>Plan dinner</h3><span class="eyebrow">Exact portions</span></div>
     <div class="dleft" id="dinnerLeft"></div>
-    <textarea id="dinnerNote" aria-label="What are you having for dinner?" placeholder="What are you having? e.g. chicken and rice"></textarea>
-    <div class="row"><button class="btn primary" id="dinnerBtn">Plan it</button></div>
+    <div class="dask" id="dinnerAsk">
+      <textarea id="dinnerNote" aria-label="What are you having for dinner?" placeholder="What are you having? e.g. chicken and rice"></textarea>
+      <div class="row"><button class="btn mic" id="dinnerMic" aria-label="Speak instead of typing">🎤</button><button class="btn primary" id="dinnerBtn">Plan it</button></div>
+    </div>
     <div class="status" id="dinnerStatus" aria-live="polite"></div>
     <div id="dinnerPlan"></div>
   </section>
@@ -602,7 +623,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (unchanged) { $('#banner').hidden = true; footer(); } else render();
   }
   function footer() {
-    $('#foot').textContent = DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : '');
+    $('#foot').textContent = 'v3.5 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
   }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
@@ -789,7 +810,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 
   // ---------- v3.4: plan dinner ----------
   // The plan is kept on the phone for the rest of the day, so it is still there when you start cooking.
-  let dinner = null;
+  let dinner = null, rec = null, recBtn = null;   // rec: speech recognition while the mic is listening
   try { dinner = JSON.parse(store.get('dinner') || 'null'); } catch (e) { dinner = null; }
   const saveDinner = () => store.set('dinner', dinner ? JSON.stringify(dinner) : '');
   function renderDinner(D, T, t) {
@@ -798,20 +819,35 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     $('#dinnerLeft').innerHTML = '<span class="lab">Left today</span>' + chip(left('calories'), '', 'kcal') + chip(left('protein'), ' g', 'protein') +
       chip(left('carbs'), ' g', 'carbs') + chip(left('fat'), ' g', 'fat') + (t.fibre != null ? chip((T.fibre || 30) - t.fibre, ' g', 'fibre') : '');
     const host = $('#dinnerPlan');
+    $('#dinnerAsk').hidden = !!dinner;
     if (!dinner) { host.innerHTML = ''; return; }
+    const oldReply = $('#dinnerReply'), keep = oldReply ? oldReply.value : '', hadFocus = oldReply && document.activeElement === oldReply;
     const p = dinner.plan, A = dinner.after, TT = dinner.targets || T;
     const bar = (name, k, unit) => {
       const v = A[k], tg = TT[k], r = tg ? v / tg : 0;
-      const col = k === 'calories' ? (r > 1.02 ? 'var(--bad)' : r >= 0.93 ? 'var(--good)' : 'var(--da)') : (r >= 0.9 && (k === 'protein' || k === 'fibre' || r <= 1.1)) ? 'var(--good)' : r > 1.1 ? 'var(--bad)' : 'var(--da)';
+      const col = k === 'calories' ? (r > 1.02 ? 'var(--bad)' : r >= 0.88 ? 'var(--good)' : 'var(--da)') : (r >= 0.9 && (k === 'protein' || k === 'fibre' || r <= 1.1)) ? 'var(--good)' : r > 1.1 ? 'var(--bad)' : 'var(--da)';
       return `<div class="dbar"><span>${name}</span><div class="m"><i style="width:${Math.min(r, 1) * 100}%;background:${col}"></i></div><span class="v">${n0(v)} / ${n0(tg)}${unit}</span></div>`;
     };
     host.innerHTML = `<div class="dplan">
       <div><h4>${esc(p.title)}</h4><div class="sum">${n0(p.totals.calories)} kcal · ${n0(p.totals.protein)} g protein · ${n0(p.totals.carbs)} g carbs · ${n0(p.totals.fat)} g fat · ${n0(p.totals.fibre)} g fibre</div></div>
-      <div class="ditems">${p.items.map((it) => `<div class="ditem"><div class="g num">${n0(it.grams)}<small>g</small></div><div class="f">${esc(it.food)}${it.extra ? '<span class="tag">extra</span>' : ''}<span>${esc(it.how || '')}</span></div><div class="k">${n0(it.calories)} kcal<span>${u1(it.protein)} g P</span></div></div>`).join('')}</div>
+      <div class="ditems">${p.items.map((it) => { const st = itemState(it); return `<div class="ditem"><div class="g num">${n0(it.grams)}<small>g</small><b class="st ${st[1]}">${st[0]}</b></div><div class="f">${esc(it.food)}${it.extra ? '<span class="tag">extra</span>' : ''}<span class="w"><b>${st[0] === 'As sold' ? 'As sold' : st[0] + ' weight'}${it.how && it.how.toLowerCase() !== st[0].toLowerCase() ? ', ' + esc(it.how) : ''}.</b> ${esc(it.weigh || '')}</span></div><div class="k">${n0(it.calories)} kcal<span>${u1(it.protein)} g P</span></div></div>`; }).join('')}</div>
       <div class="dafter"><span class="eyebrow">Today after dinner</span>${bar('Calories', 'calories', '')}${bar('Protein', 'protein', ' g')}${bar('Carbs', 'carbs', ' g')}${bar('Fat', 'fat', ' g')}${bar('Fibre', 'fibre', ' g')}</div>
       ${p.tip ? `<div class="dtip">${esc(p.tip)}</div>` : ''}
-      <div class="row"><button class="btn ${dinner.logged ? 'on' : 'primary'}" id="dinnerLog"${dinner.logged ? ' disabled' : ''}>${dinner.logged ? '✓ Logged' : 'Log this dinner'}</button><button class="btn" id="dinnerClear">Clear</button></div>
+      <div class="dchat">${(dinner.chat || []).map((m) => `<div class="msg ${m.me ? 'me' : 'ai'}">${esc(m.text)}</div>`).join('')}</div>
+      ${dinner.logged ? '' : `<div class="dreply"><textarea id="dinnerReply" aria-label="Reply to the plan" placeholder="Reply, e.g. I don't have broccoli, or swap the pasta for rice"></textarea>
+      <div class="row"><button class="btn mic" id="replyMic" aria-label="Speak your reply">🎤</button><button class="btn" id="replyBtn">Send</button></div></div>`}
+      <div class="row"><button class="btn ${dinner.logged ? 'on' : 'primary'}" id="dinnerLog"${dinner.logged ? ' disabled' : ''}>${dinner.logged ? '✓ Logged' : 'Log this dinner'}</button><button class="btn" id="dinnerClear">${dinner.logged ? 'Plan another' : 'Start again'}</button></div>
     </div>`;
+    const nr = $('#dinnerReply');
+    if (nr && keep) nr.value = keep;
+    if (nr && hadFocus) nr.focus();
+    if (rec && recBtn && recBtn.id === 'replyMic' && $('#replyMic')) { recBtn = $('#replyMic'); recBtn.classList.add('live'); }
+  }
+  // UNCOOKED, COOKED or AS SOLD for each item (older saved plans only had "how")
+  function itemState(it) {
+    const s = String(it.state || '').toLowerCase(), h = String(it.how || '').toLowerCase();
+    const k = /uncooked|raw|dry/.test(s) ? 'u' : /cooked/.test(s) ? 'c' : /sold|tin|drain/.test(s) ? 's' : /raw|dry|frozen/.test(h) ? 'u' : /cooked|boiled|grilled/.test(h) ? 'c' : 's';
+    return k === 'u' ? ['Uncooked', 'unc'] : k === 'c' ? ['Cooked', 'coo'] : ['As sold', 'sold'];
   }
   const deployMsg = (e) => (/Unknown type/i.test(e.message) ? 'This switches on once the new Code.gs is deployed as a New version.' : e.message);
   $('#dinnerBtn').addEventListener('click', async () => {
@@ -820,18 +856,67 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     b.disabled = true; out.textContent = 'Working out your portions...';
     try {
       const r = await post('dinner', { text, feed: 0 });
-      dinner = { date: r.date || DATA.today, request: text, plan: r.plan, after: r.after, targets: r.targets, logged: false };
+      dinner = { date: r.date || DATA.today, request: text, plan: r.plan, after: r.after, targets: r.targets, logged: false,
+        turns: [{ text, plan: r.plan }], chat: [{ me: true, text }, { text: r.plan.reply || 'Here is your plan.' }] };
+      $('#dinnerNote').value = '';
       saveDinner(); out.textContent = ''; render();
       $('#dinnerPlan').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (e) { out.textContent = deployMsg(e); }
     b.disabled = false;
   });
+  // Reply to the plan: sends the earlier messages and plans, gets a complete updated plan back
+  async function sendReply() {
+    const f = $('#dinnerReply'), b = $('#replyBtn'), out = $('#dinnerStatus'), text = f ? f.value.trim() : '';
+    if (!dinner || !f) return;
+    if (!text) { out.textContent = 'Type or say your reply first, e.g. I don\'t have broccoli.'; return; }
+    stopMic(); b.disabled = true; f.disabled = true; out.textContent = 'Updating the plan...';
+    try {
+      const turns = (dinner.turns || [{ text: dinner.request, plan: dinner.plan }]).slice(-6);
+      const r = await post('dinner', { text, turns, feed: 0 });
+      dinner.plan = r.plan; dinner.after = r.after; dinner.targets = r.targets; f.value = '';
+      dinner.turns = turns.concat([{ text, plan: r.plan }]).slice(-6);
+      dinner.chat = (dinner.chat || []).concat([{ me: true, text }, { text: r.plan.reply || 'Plan updated.' }]).slice(-12);
+      saveDinner(); out.textContent = ''; render();
+      const c = $('#dinnerPlan .dchat'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (e) { out.textContent = deployMsg(e); if (f) { f.disabled = false; } b.disabled = false; }
+  }
+
+  // ---------- v3.5: voice ----------
+  // Uses the browser's own speech recognition where it works. iPhone Home Screen apps often block it,
+  // so if it fails once the mic button switches to the keyboard's dictation mic and remembers that.
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} } }
+  function keyboardVoice(field, msg) {
+    field.focus();
+    $('#dinnerStatus').textContent = msg || 'Tap the 🎤 on your keyboard (bottom right) and speak. Then tap Send.';
+  }
+  function startMic(btn, field) {
+    if (rec) { stopMic(); return; }
+    if (!SR || store.get('voice') === 'keyboard') { keyboardVoice(field); return; }
+    const base = field.value.trim() ? field.value.trim() + ' ' : '';
+    let got = false;
+    try { rec = new SR(); } catch (e) { store.set('voice', 'keyboard'); keyboardVoice(field); return; }
+    rec.lang = 'en-GB'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    rec.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; ($('#' + field.id) || field).value = base + t.trim(); got = true; };
+    rec.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') { $('#dinnerStatus').textContent = 'Did not catch that. Tap the mic and try again.'; return; }
+      store.set('voice', 'keyboard');
+      keyboardVoice(field, 'Voice input is blocked in the Home Screen app, so use the 🎤 on your keyboard (bottom right) instead. The mic button will open it from now on.');
+    };
+    rec.onend = () => { rec = null; btn.classList.remove('live'); if (recBtn) recBtn.classList.remove('live'); if (got) $('#dinnerStatus').textContent = 'Check the words, then tap ' + (btn.id === 'replyMic' ? 'Send.' : 'Plan it.'); };
+    try { rec.start(); btn.classList.add('live'); recBtn = btn; $('#dinnerStatus').textContent = 'Listening... tap the mic again when you have finished.'; }
+    catch (e) { rec = null; store.set('voice', 'keyboard'); keyboardVoice(field); }
+  }
+  $('#dinnerMic').addEventListener('click', () => startMic($('#dinnerMic'), $('#dinnerNote')));
+
   $('#dinnerPlan').addEventListener('click', async (ev) => {
-    if (ev.target.closest('#dinnerClear')) { dinner = null; saveDinner(); $('#dinnerStatus').textContent = ''; render(); return; }
+    if (ev.target.closest('#replyMic')) { startMic($('#replyMic'), $('#dinnerReply')); return; }
+    if (ev.target.closest('#replyBtn')) { sendReply(); return; }
+    if (ev.target.closest('#dinnerClear')) { stopMic(); dinner = null; saveDinner(); $('#dinnerStatus').textContent = ''; render(); return; }
     const b = ev.target.closest('#dinnerLog'); if (!b || !dinner || dinner.logged) return;
     b.disabled = true; $('#dinnerStatus').textContent = 'Logging...';
     try {
-      const r = await post('dinnerlog', { plan: dinner.plan });
+      stopMic(); const r = await post('dinnerlog', { plan: dinner.plan });
       dinner.logged = true; saveDinner(); $('#dinnerStatus').textContent = r.message; await reload(); render();
     } catch (e) { b.disabled = false; $('#dinnerStatus').textContent = deployMsg(e); }
   });
@@ -1346,12 +1431,13 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (type === 'dinner') {
       const T = D.targets, kc = Math.max(250, T.calories - tf.calories - 30), pr = Math.min(95, Math.max(30, T.protein - tf.protein));
       const ch = Math.round(pr / 0.31 / 5) * 5, chK = Math.round(ch * 1.06), rest = Math.max(0, kc - chK - 70), rice = Math.round(rest / 3.6 / 5) * 5;
-      const items = [{ food: 'Chicken breast', grams: ch, how: 'raw', calories: chK, protein: Math.round(ch * 0.31), carbs: 0, fat: Math.round(ch * 0.02), fibre: 0 },
-        { food: 'Basmati rice', grams: rice, how: 'dry', calories: Math.round(rice * 3.55), protein: Math.round(rice * 0.08), carbs: Math.round(rice * 0.78), fat: 1, fibre: Math.round(rice * 0.01) },
-        { food: 'Steam veg bag', grams: 160, how: 'as sold', calories: 64, protein: 3, carbs: 8, fat: 1, fibre: 5, extra: true }];
+      const noVeg = (body.turns || []).length && /broccoli|veg/i.test(body.text);
+      const items = [{ food: 'Chicken breast', grams: ch, state: 'uncooked', how: 'raw', weigh: 'Weigh the raw chicken before cooking.', calories: chK, protein: Math.round(ch * 0.31), carbs: 0, fat: Math.round(ch * 0.02), fibre: 0 },
+        { food: 'Basmati rice', grams: rice, state: 'uncooked', how: 'dry', weigh: 'Weigh the dry rice before cooking.', calories: Math.round(rice * 3.55), protein: Math.round(rice * 0.08), carbs: Math.round(rice * 0.78), fat: 1, fibre: Math.round(rice * 0.01) },
+        { food: 'Steam veg bag', grams: 160, state: 'as sold', how: 'whole bag', weigh: 'Use the whole bag, microwave as the pack says.', calories: 64, protein: 3, carbs: 8, fat: 1, fibre: 5, extra: true }].slice(0, noVeg ? 2 : 3);
       const totals = ['calories', 'protein', 'carbs', 'fat', 'fibre'].reduce((a, k) => ((a[k] = items.reduce((x, it) => x + it[k], 0)), a), {});
       const after = ['calories', 'protein', 'carbs', 'fat', 'fibre'].reduce((a, k) => ((a[k] = (tf[k] || 0) + totals[k]), a), {});
-      return { ok: true, date: D.today, plan: { title: 'Example: chicken and rice', items, totals, fv: 2, quality: 4, tip: 'Example only. Connect your Sheet and Claude plans the dinner you typed.' }, after, targets: T };
+      return { ok: true, date: D.today, plan: { title: 'Example: chicken and rice', reply: (body.turns || []).length ? 'Example only: took the veg out and kept the rest.' : 'Example only: here is a plan for chicken and rice.', items, totals, fv: noVeg ? 0 : 2, quality: 4, tip: 'Example only. Connect your Sheet and Claude plans the dinner you typed.' }, after, targets: T };
     }
     if (type === 'dinnerlog') {
       const p = body.plan, e = { id: 'x' + Date.now(), time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), source: 'dinner', description: p.title, calories: p.totals.calories, protein: p.totals.protein, carbs: p.totals.carbs, fat: p.totals.fat, note: '' };
