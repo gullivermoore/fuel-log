@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Fuel Log">
-<meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a0c0b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0e3b2c" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e3b2c" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v2.2 (fast open). One phone-width column: protein today > log > strength > trends > 12 months. */
+/* Fuel Log v3. One phone-width column: score today > week > drinks and lunch > log > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -214,6 +214,84 @@ details.settings summary { cursor: pointer; font-weight: 600; }
 .field label { font-size: 12px; color: var(--muted); }
 .field input { border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 10px 12px; width: 100%; }
 .foot { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 0 0; }
+
+/* v3 */
+:root { --dg: #00d26a; --da: #ffb000; --dr: #ff1f4b; --dn: #c4c9c1; --violet: #7c4dff; }
+@media (prefers-color-scheme: dark) { :root { --dg: #1ee882; --da: #ffc21a; --dr: #ff3d63; --dn: #4a524d; --violet: #9d7bff; } }
+.today { padding: 20px; display: grid; gap: 16px; justify-items: center; }
+.today .eyebrow { justify-self: center; }
+.sring { width: 220px; height: 220px; }
+.sring svg { width: 100%; height: 100%; display: block; }
+.sring .big { font: 700 52px var(--f); letter-spacing: -.04em; fill: var(--ink); }
+.sring .sm { font: 500 11px var(--f-mono); fill: var(--muted); }
+.today .macros { width: 100%; }
+.today .btn.full { width: 100%; justify-content: center; }
+.btn.on { background: var(--dg); color: #04210f; }
+.panel { padding: 16px; display: grid; gap: 12px; }
+.dots7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.dots7 svg, .cal svg { width: 100%; max-width: 40px; height: auto; display: block; margin: 0 auto; }
+.dots7 .lab, .cal .lab { font: 500 10px/1.6 var(--f-mono); color: var(--muted); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; }
+.stat b { display: block; font-size: 22px; letter-spacing: -.03em; }
+.stat span { font-size: 12px; color: var(--muted); }
+.units { font-size: 32px; font-weight: 700; letter-spacing: -.03em; }
+.units small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+.meter { height: 12px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--dr); border-radius: 99px; }
+.drow { display: grid; grid-template-columns: 1fr 40px 28px 40px; gap: 6px; align-items: center; text-align: center; }
+.drow .nm { text-align: left; font-weight: 550; }
+.drow .nm span { display: block; font: 500 11px var(--f-mono); color: var(--muted); }
+.drow button { border: 0; background: var(--surface-2); border-radius: 12px; height: 40px; font-size: 20px; }
+.drow button:disabled { opacity: .35; }
+.lunch { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; text-align: left; width: 100%; border: 1.5px solid var(--line); background: transparent; border-radius: 16px; padding: 12px; }
+.lunch .tick { width: 26px; height: 26px; border-radius: 9px; border: 2px solid var(--muted); display: grid; place-content: center; font-weight: 800; }
+.lunch[aria-pressed="true"] { border-color: var(--dg); background: color-mix(in srgb, var(--dg) 12%, transparent); }
+.lunch[aria-pressed="true"] .tick { background: var(--dg); border-color: var(--dg); color: #04210f; }
+.lunch b { display: block; font-weight: 600; }
+.lunch span.s { font-size: 12px; color: var(--muted); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 2px; text-align: center; }
+.key3 { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: var(--muted); }
+.key3 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.monthnav { display: flex; align-items: center; gap: 6px; }
+.monthnav button { border: 0; background: var(--surface-2); width: 36px; height: 36px; border-radius: 12px; font-size: 18px; }
+.monthnav button:disabled { opacity: .35; }
+.stack { display: flex; height: 16px; border-radius: 99px; overflow: hidden; }
+.ing { display: grid; grid-template-columns: 12px 1fr auto 54px; gap: 8px; align-items: center; font-size: 13px; }
+.ing i { width: 10px; height: 10px; border-radius: 50%; }
+.ing .mono { font-size: 11px; color: var(--muted); }
+.ing .p { text-align: right; font-weight: 600; }
+
+/* green top */
+.top { background: #0e3b2c; backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; color: #fff; }
+.top-in { padding-block: 12px; }
+.logo { width: 46px; height: 46px; border-radius: 15px; background: #fff; display: grid; place-content: center; font-size: 28px; }
+.brand h1 { font-size: 23px; }
+.brand .eyebrow { color: #a8d5c2; }
+.top .seg { background: rgb(255 255 255 / .14); }
+.top .seg button { color: #cfe8dd; }
+.top .seg button[aria-pressed="true"] { background: #fff; color: #0e3b2c; }
+.wrap { padding-top: 0; }
+.today { background: #0e3b2c; border: 0; color: #fff; margin-inline: -16px; border-radius: 0 0 32px 32px; padding: 6px 18px 20px; gap: 14px; }
+@media (min-width: 760px) { .today { margin-inline: 0; } }
+.today .eyebrow { color: #a8d5c2; }
+.sring .big { fill: #fff; font-size: 60px; }
+.sring .sm { fill: #a8d5c2; }
+.tiles { width: 100%; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.tile { border: 0; background: rgb(255 255 255 / .09); color: #fff; border-radius: 16px; padding: 11px 4px; text-align: center; display: grid; gap: 2px; align-content: start; }
+button.tile { cursor: pointer; }
+.tile .h { font-size: 12px; font-weight: 600; }
+.tile b { font-size: 21px; letter-spacing: -.02em; }
+.tile .s { font-size: 11px; color: #a8d5c2; }
+.more { width: 100%; background: rgb(255 255 255 / .06); border-radius: 16px; padding: 4px 14px; font-size: 13px; }
+.more div { display: flex; justify-content: space-between; padding: 7px 0; }
+.more div + div { border-top: 1px solid rgb(255 255 255 / .08); }
+.today .btn { background: rgb(255 255 255 / .14); color: #fff; }
+.today .btn.on { background: #4dff91; color: #04210f; }
+.today :focus-visible { outline-color: #4dff91; }
+.drinktext { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.drinktext textarea { min-height: 52px; }
+.drinktext .btn { justify-self: start; }
 @media (prefers-reduced-motion: no-preference) {
   .ring circle.p { transition: stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1); }
   .track .bar, .week .fill, .sbar .now { transition: width .6s ease, height .6s ease; }
@@ -232,26 +310,36 @@ details.settings summary { cursor: pointer; font-weight: 600; }
 </div></header>
 
 <main class="wrap">
+  <section class="today card" id="today" aria-label="Today">
+    <span class="eyebrow" id="scoreLab">Today's score so far</span>
+    <div class="sring" id="sring"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="more" id="more" hidden></div>
+    <button class="btn full" id="doneBtn">I've logged everything today</button>
+  </section>
+
   <div class="banner" id="banner" hidden></div>
 
-  <section class="hero card" id="hero" aria-label="Protein today">
-    <div class="ring">
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <defs>
-          <linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--protein-2)"/><stop offset="1" style="stop-color:var(--protein)"/></linearGradient>
-          <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--fat)"/><stop offset="1" style="stop-color:var(--good)"/></linearGradient>
-        </defs>
-        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--surface-2)" stroke-width="11"/>
-        <circle class="p" id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="url(#pg)" stroke-width="11" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
-      </svg>
-      <div class="c"><div class="num big" id="pNow">0</div><div class="of" id="pOf">of 180 g</div></div>
+  <section class="card panel" aria-label="Last 7 days">
+    <div class="head"><h3>Last 7 days</h3><span class="eyebrow">Score</span></div>
+    <div class="dots7" id="week"></div>
+    <div class="stats" id="wstats"></div>
+  </section>
+
+  <section class="card panel" aria-label="Lunch today">
+    <div class="head"><h3>Lunch today</h3><span class="eyebrow">Tick what you had</span></div>
+    <div id="lunch" style="display:grid;gap:8px"></div>
+    <div class="status" id="actStatus" aria-live="polite"></div>
+  </section>
+
+  <section class="card panel" aria-label="Drinks">
+    <div class="head"><h3>Drinks</h3><span class="eyebrow">This week</span></div>
+    <div id="drinks" style="display:grid;gap:10px"></div>
+    <div class="drinktext">
+      <textarea id="drinkNote" aria-label="Type what you drank" placeholder="Or type it, e.g. 4 pints and 2 vodka Diet Cokes last night"></textarea>
+      <button class="btn primary" id="drinkAdd">Add to log</button>
+      <div class="status" id="drinkStatus" aria-live="polite"></div>
     </div>
-    <div class="hero-side">
-      <span class="eyebrow">Protein today</span>
-      <div class="pill go" id="pPill"></div>
-      <div class="macros" id="macros"></div>
-    </div>
-    <div class="week" id="week" aria-label="Protein, last 7 days"></div>
   </section>
 
   <section class="card log" aria-label="Log a meal">
@@ -268,6 +356,17 @@ details.settings summary { cursor: pointer; font-weight: 600; }
     <div class="row"><button class="btn primary" id="logBtn">Log it</button><button class="btn" id="clearBtn">Clear</button></div>
     <div class="status" id="logStatus" aria-live="polite"></div>
     <ul class="entries" id="entries" aria-label="Today's entries"></ul>
+  </section>
+
+  <section class="sec" aria-labelledby="monthH">
+    <div class="sechead">
+      <div><span class="eyebrow">Month view</span><h2 id="monthH"></h2></div>
+      <div class="monthnav"><button id="mPrev" aria-label="Previous month">‹</button><button id="mNext" aria-label="Next month">›</button></div>
+    </div>
+    <div class="card panel"><div class="cal" id="cal"></div>
+      <div class="key3"><span><i style="background:var(--dg)"></i>75+</span><span><i style="background:var(--da)"></i>50 to 74</span><span><i style="background:var(--dr)"></i>under 50</span><span><i style="background:var(--dn)"></i>not fully logged</span><span><i style="border:2px solid var(--dr)"></i>drinks (thicker = more)</span></div>
+    </div>
+    <div id="mweight"></div>
   </section>
 
   <section class="sec" aria-labelledby="strH">
@@ -304,6 +403,11 @@ details.settings summary { cursor: pointer; font-weight: 600; }
       </div>
     </div>
     <div class="grid2" id="long"></div>
+  </section>
+
+  <section class="sec" aria-labelledby="recH">
+    <div class="sechead"><div><span class="eyebrow">What's in it · estimates</span><h2 id="recH">Smoothie and lunches</h2></div></div>
+    <div id="recipes" style="display:grid;gap:12px"></div>
   </section>
 
   <details class="settings card" id="settings">
@@ -381,6 +485,161 @@ details.settings summary { cursor: pointer; font-weight: 600; }
     return j;
   }
 
+
+  // ---------- v3: recipes (name, kcal, protein g) ----------
+  const RECIPES = [
+    { id: 'smoothie', name: 'Morning smoothie', kcal: 627, protein: 67, fibre: 11, items: [['Whey protein 71.7 g', 271, 54], ['Creatine 6.5 g', 0, 0], ['Oats 40 g', 150, 4.5], ['Banana', 95, 1], ['0% Greek yoghurt 50 g', 28, 5], ['Frozen berries 80 g', 30, 1], ['Ground flaxseed 10 g', 53, 2]] },
+    { id: 'a', name: 'Lunch A: tuna and rice', kcal: 585, protein: 60, fibre: 6, items: [['White rice 80 g, dry', 285, 6], ['Tuna, 2 cans', 230, 50], ['Frozen veg 160 g', 70, 4]] },
+    { id: 'b', name: 'Lunch B: salmon and lentils', kcal: 630, protein: 66, fibre: 15, items: [['Tinned salmon 170 g', 240, 37], ['Puy lentils, 250 g pouch', 370, 27], ['Spinach 80 g', 20, 2]] }
+  ];
+  const ICOL = ['#7c4dff', '#00b8d4', '#ffab00', '#ffd600', '#2979ff', '#f50057', '#8d6e63'];
+  const DRINKS = [['pint', 'Pint', '4% · 2.3 units', 2.3, 180], ['spirit', 'Spirit, sugar-free mixer', 'single · 1 unit', 1, 55]];
+  const WEEK_UNITS = 14, FULL_DAY_KCAL = 1600;
+  let monthOff = 0;
+
+  // ---------- v3: score ----------
+  // Protein 40, calories 35, food quality 25. Quality blends fibre, fruit and veg and how whole the food was.
+  // Anything not recorded is left out and the rest scaled to 100.
+  function parts(f, T, final) {
+    const low = T.calories - 300, high = T.calories + 100, c = f.calories;
+    const cal = c > high ? Math.max(0, 1 - (c - high) / 600) : c >= low ? 1 : final ? Math.max(0, 1 - (low - c) / 900) : c / low;
+    const q = [];
+    if (f.fibre != null) q.push([8, Math.min(f.fibre / (T.fibre || 30), 1)]);
+    if (f.fv != null) q.push([9, Math.min(f.fv / 5, 1)]);
+    if (f.quality != null) q.push([8, f.quality]);
+    const qual = q.length ? q.reduce((a, [w, v]) => a + w * v, 0) / q.reduce((a, [w]) => a + w, 0) : null;
+    return [[40, Math.min(f.protein / T.protein, 1)], [35, cal], [25, qual]];
+  }
+  function score(f, T, final = true) {
+    if (!f || !f.entries) return null;
+    const p = parts(f, T, final).filter(([, v]) => v != null);
+    return Math.round(100 * p.reduce((a, [w, v]) => a + w * v, 0) / p.reduce((a, [w]) => a + w, 0));
+  }
+  const complete = (f) => !!f && f.entries > 0 && (f.done || f.calories >= FULL_DAY_KCAL);
+  const light = (s) => (s >= 75 ? 'var(--dg)' : s >= 50 ? 'var(--da)' : 'var(--dr)');
+  const ringW = (u) => (u >= 8 ? 5 : u >= 4 ? 3 : u > 0 ? 1.5 : 0);
+  const unitsOf = (f) => (f && f.units) || 0;
+  const u1 = (v) => String(Math.round(v * 10) / 10);
+
+  function dot(date, f, T, label, isToday) {
+    const s = score(f, T), ok = complete(f), u = unitsOf(f), w = ringW(u);
+    const fill = ok ? light(s) : f && f.entries ? 'var(--dn)' : 'none';
+    const title = fmtDay(date) + ': ' + (ok ? 'score ' + s : f && f.entries ? 'not fully logged' : 'nothing logged') + (u ? ', ' + u1(u) + ' units' : '');
+    return `<svg viewBox="0 0 36 36" role="img" aria-label="${title}"><title>${title}</title>` +
+      (w ? `<circle cx="18" cy="18" r="15" fill="none" stroke="var(--dr)" stroke-width="${w}"/>` : '') +
+      `<circle cx="18" cy="18" r="11" fill="${fill}"${fill === 'none' ? ' stroke="var(--surface-3)" stroke-width="1.5"' : ''}/>` +
+      (label != null ? `<text x="18" y="21.5" text-anchor="middle" style="font:${isToday ? 800 : 600} 10px var(--f-mono);fill:${ok ? '#08120c' : 'var(--ink)'}">${label}</text>` : '') + '</svg>';
+  }
+
+  let showMore = false;
+  function renderToday(D, T, t) {
+    const done = !!t.done, u = unitsOf(t), s = score(t, T, done), p = parts(t, T, done);
+    const COL = ['#3ee0ff', '#ffb627', '#4dff91'], C = 2 * Math.PI * 76, gap = 14;
+    let at = gap / 2 + 4, arcs = '';
+    p.forEach(([w, v], i) => {
+      const full = C * w / 100, len = full - gap - 8, frac = t.entries && v != null ? v : 0;
+      const arc = (l, col) => `<circle cx="100" cy="100" r="76" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${l.toFixed(1)} ${(C - l).toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}" transform="rotate(-90 100 100)"/>`;
+      arcs += arc(len, 'rgba(255,255,255,.14)') + (frac > 0.01 ? arc(len * Math.min(frac, 1), COL[i]) : '');
+      at += full;
+    });
+    const verdict = s >= 75 ? 'green day' : s >= 50 ? 'amber day' : 'red day';
+    $('#scoreLab').textContent = done ? "Today's score" : "Today's score so far";
+    $('#sring').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Score ${s ?? 0} out of 100${u ? ', ' + u1(u) + ' units of alcohol' : ''}">` +
+      (u ? `<circle cx="100" cy="100" r="93" fill="none" stroke="#ff3d63" stroke-width="${ringW(u) * 2}"/>` : '') + arcs +
+      `<text class="big" x="100" y="112" text-anchor="middle">${s ?? 0}</text><text class="sm" x="100" y="134" text-anchor="middle">${u ? u1(u) + ' units' : done && s != null ? verdict : 'out of 100'}</text></svg>`;
+    const q = p[2][1], word = q == null ? '-' : q >= 0.8 ? 'Great' : q >= 0.55 ? 'Good' : q >= 0.3 ? 'Fair' : 'Low';
+    const tile = (tag, i, name, val, sub, extra = '') => `<${tag} class="tile"${extra}><span class="h" style="color:${COL[i]}">● ${name}</span><b class="num">${val}</b><span class="s">${sub}</span></${tag}>`;
+    $('#tiles').innerHTML = tile('div', 0, 'Protein', n0(t.protein) + ' g', 'of ' + T.protein) + tile('div', 1, 'Calories', n0(t.calories), 'of ' + n0(T.calories)) +
+      tile('button', 2, 'Quality', word, showMore ? 'tap to close' : 'tap for more', ` id="qBtn" aria-expanded="${showMore}"`);
+    const row = (a, v, tg, unit) => `<div><span>${a}</span><span class="mono">${v == null ? '-' : u1(v)} / ${tg}${unit}</span></div>`;
+    $('#more').hidden = !showMore;
+    $('#more').innerHTML = row('Fibre', t.fibre, T.fibre || 30, ' g') + row('Fruit and veg', t.fv, 5, '') + row('Carbs', t.carbs, T.carbs, ' g') + row('Fat', t.fat, T.fat, ' g');
+    const b = $('#doneBtn'); b.classList.toggle('on', done); b.textContent = done ? '✓ Day complete' : "I've logged everything today"; b.disabled = (D.version || 0) < 3;
+  }
+
+  function renderWeek(D, T, by) {
+    const today = D.today, days = [];
+    for (let i = 6; i >= 0; i--) days.push(addDays(today, -i));
+    $('#week').innerHTML = days.map((d) => { const f = by[d]; return `<div>${dot(d, f, T, complete(f) ? score(f, T) : null, d === today)}<div class="lab">${parse(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</div></div>`; }).join('');
+    const full = days.map((d) => by[d]).filter(complete);
+    const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    const wOf = (from, to) => mean(D.health.filter((h) => h.weight != null && h.date >= from && h.date <= to).map((h) => h.weight));
+    const now = wOf(days[0], today), before = wOf(addDays(today, -13), addDays(today, -7));
+    const sc = mean(full.map((f) => score(f, T))), pr = mean(full.map((f) => f.protein)), kc = mean(full.map((f) => f.calories));
+    const green = full.filter((f) => score(f, T) >= 75).length;
+    const st = (v, l) => `<div class="stat"><b class="num">${v}</b><span>${l}</span></div>`;
+    $('#wstats').innerHTML = st(sc == null ? '-' : n0(sc), `avg score · ${green} green day${green === 1 ? '' : 's'}`) +
+      st(pr == null ? '-' : n0(pr) + ' g', 'avg protein') + st(kc == null ? '-' : n0(kc), 'avg calories') +
+      st(now == null ? '-' : now.toFixed(1) + ' kg', now == null ? 'no weigh-ins this week' : before == null ? '7-day avg weight' : sign(now - before, (x) => x.toFixed(1)) + ' kg on last week');
+  }
+
+  function renderDrinks(D, by) {
+    const today = D.today, start = weekStart(today), t = by[today] || {};
+    let week = 0, free = 0;
+    for (let d = start; d <= today; d = addDays(d, 1)) { const u = unitsOf(by[d]); week += u; if (!u && by[d]) free++; }
+    const off = (D.version || 0) < 3 ? ' disabled' : '';
+    $('#drinks').innerHTML = `<div class="units num">${u1(week)}<small>of ${WEEK_UNITS} units</small></div><div class="meter" role="img" aria-label="${u1(week)} of ${WEEK_UNITS} units"><i style="width:${Math.min(week / WEEK_UNITS, 1) * 100}%"></i></div>` +
+      DRINKS.map(([id, name, sub]) => { const n = (t.drinks && t.drinks[id]) || 0; return `<div class="drow"><div class="nm">${name}<span>${sub}</span></div><button data-drink="${id}" data-n="-1" aria-label="Remove one ${name}"${n && !off ? '' : ' disabled'}>−</button><b>${n}</b><button data-drink="${id}" data-n="1" aria-label="Add one ${name}"${off}>+</button></div>`; }).join('') +
+      `<div class="sub" style="font-size:12px;color:var(--muted)">Drink-free days this week: ${free}</div>`;
+  }
+
+  function renderLunch(D, t) {
+    const off = (D.version || 0) < 3;
+    $('#lunch').innerHTML = RECIPES.filter((r) => r.id !== 'smoothie').map((r) => { const on = t.lunch === r.id; return `<button class="lunch" data-lunch="${r.id}" aria-pressed="${on}"${off ? ' disabled' : ''}><span class="tick">${on ? '✓' : ''}</span><span><b>${r.name}</b><span class="s">${r.kcal} kcal · ${r.protein} g protein · ${r.fibre} g fibre</span></span></button>`; }).join('') +
+      `<div style="font-size:12px;color:var(--muted)">${off ? 'These buttons switch on once the new Code.gs is deployed.' : 'Had something else? Leave both unticked and log it below.'}</div>`;
+  }
+
+  function renderRecipes() {
+    $('#recipes').innerHTML = RECIPES.map((r) => `<div class="card panel"><div class="head"><h3>${r.name}</h3></div><div class="sub" style="font-size:13px;color:var(--muted)">${r.kcal} kcal · ${r.protein} g protein · ${r.fibre} g fibre</div>
+      <div class="stack" role="img" aria-label="Share of calories by ingredient">${r.items.map((x, i) => `<div style="width:${x[1] / r.kcal * 100}%;background:${ICOL[i]}"></div>`).join('')}</div>
+      <div class="ing"><span></span><span class="eyebrow">Ingredient</span><span class="eyebrow">kcal</span><span class="eyebrow p">Protein</span></div>
+      ${r.items.map((x, i) => `<div class="ing"><i style="background:${ICOL[i]}"></i><span>${x[0]}</span><span class="mono">${x[1]}</span><span class="p">${x[2]} g</span></div>`).join('')}</div>`).join('');
+  }
+
+  function renderMonth() {
+    const D = DATA, T = D.targets, by = Object.fromEntries(D.food.map((f) => [f.date, f]));
+    const base = parse(D.today.slice(0, 8) + '01'); base.setMonth(base.getMonth() + monthOff);
+    const first = iso(base), nx = new Date(base); nx.setMonth(nx.getMonth() + 1);
+    const last = addDays(iso(nx), -1);
+    $('#monthH').textContent = base.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    $('#mNext').disabled = monthOff >= 0; $('#mPrev').disabled = monthOff <= -12;
+    let h = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<div class="lab">${x}</div>`).join('') + '<div></div>'.repeat((base.getDay() + 6) % 7);
+    for (let d = first; d <= last; d = addDays(d, 1)) h += `<div>${dot(d, d <= D.today ? by[d] : null, T, +d.slice(8), d === D.today)}</div>`;
+    $('#cal').innerHTML = h;
+    const host = $('#mweight');
+    for (let i = charts.length - 1; i >= 0; i--) if (host.contains(charts[i].plot)) charts.splice(i, 1);
+    host.innerHTML = '';
+    const lead = daily(D.health, 'weight', addDays(first, -6), last);
+    const pts = lead.slice(6);
+    const line = pts.map((p, i) => { const s = lead.slice(i, i + 7).filter((q) => q.y != null); return { x: p.x, y: p.x <= D.today && s.length ? s.reduce((a, b) => a + b.y, 0) / s.length : null }; });
+    const wv = pts.filter((p) => p.y != null);
+    card(host, { title: 'Weight this month', color: '--violet', kpi: wv.length ? wv[wv.length - 1].y.toFixed(1) : '-', unit: 'kg latest',
+      sub: wv.length ? 'Dots are weigh-ins, the line is the 7-day average. Judge the line.' : 'No weigh-ins this month yet',
+      pts, line, type: 'dots', zero: false, fmt: (v) => v.toFixed(1) + ' kg' });
+  }
+
+  async function act(type, body) {
+    const s = $('#actStatus'); s.textContent = '';
+    document.querySelectorAll('[data-drink], [data-lunch], #doneBtn').forEach((b) => (b.disabled = true));
+    try { await post(type, body); await reload(); }
+    catch (e) { render(); s.textContent = e.message; alert(e.message); }
+  }
+  $('#drinks').addEventListener('click', (ev) => { const b = ev.target.closest('[data-drink]'); if (b) act('drink', { drink: b.dataset.drink, n: +b.dataset.n }); });
+  $('#lunch').addEventListener('click', (ev) => { const b = ev.target.closest('[data-lunch]'); if (b) act('lunch', { which: b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.lunch }); });
+  $('#doneBtn').addEventListener('click', () => { const t = DATA.food.find((f) => f.date === DATA.today); act('done', { done: !(t && t.done) }); });
+  $('#tiles').addEventListener('click', (ev) => { if (ev.target.closest('#qBtn')) { showMore = !showMore; render(); } });
+  $('#drinkAdd').addEventListener('click', async () => {
+    const text = $('#drinkNote').value.trim(), out = $('#drinkStatus'), b = $('#drinkAdd');
+    if (!text) { out.textContent = 'Type what you had first.'; return; }
+    if (!DEMO && (DATA.version || 0) < 3) { out.textContent = 'This switches on once the new Code.gs is deployed.'; return; }
+    b.disabled = true; out.textContent = 'Asking Claude...';
+    try { const r = await post('drinktext', { text }); out.textContent = r.message; $('#drinkNote').value = ''; await reload(); }
+    catch (e) { out.textContent = e.message; }
+    b.disabled = false;
+  });
+  $('#mPrev').addEventListener('click', () => { monthOff--; renderMonth(); });
+  $('#mNext').addEventListener('click', () => { monthOff++; renderMonth(); });
+
   // ---------- render ----------
   function render() {
     const D = DATA, T = D.targets, today = D.today;
@@ -392,38 +651,12 @@ details.settings summary { cursor: pointer; font-weight: 600; }
     if (!DEMO) $('#banner').hidden = true;
 
     const foodBy = Object.fromEntries(D.food.map((f) => [f.date, f]));
-    const t = foodBy[today] || { calories: 0, protein: 0, carbs: 0, fat: 0 };
-
-    // protein hero
-    const pct = Math.min(t.protein / T.protein, 1), hit = t.protein >= T.protein;
-    $('#ringArc').style.strokeDashoffset = (326.7 * (1 - pct)).toFixed(1);
-    $('#ringArc').setAttribute('stroke', hit ? 'url(#gg)' : 'url(#pg)');
-    $('#hero').classList.toggle('hit', hit);
-    $('#pNow').textContent = n0(t.protein);
-    $('#pOf').textContent = 'of ' + T.protein + ' g';
-    const pill = $('#pPill');
-    if (hit) {
-      pill.className = 'pill hit';
-      pill.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Target hit' + (t.protein > T.protein ? ' (+' + n0(t.protein - T.protein) + ' g)' : '');
-    } else {
-      pill.className = 'pill go';
-      pill.textContent = n0(T.protein - t.protein) + ' g to go · ' + Math.round(pct * 100) + '%';
-    }
-    const rows = [['Calories', t.calories, T.calories, 'kcal', '--calories'], ['Carbs', t.carbs, T.carbs, 'g', '--carbs'], ['Fat', t.fat, T.fat, 'g', '--fat']];
-    $('#macros').innerHTML = rows.map(([name, v, tg, u, c]) => {
-      const w = Math.min(v / tg, 1) * 100;
-      return `<div class="mrow"><div class="mtop"><span>${name}</span><span class="mono"><b>${n0(v)}</b> / ${n0(tg)} ${u}</span></div><div class="track${v > tg ? ' over' : ''}" role="img" aria-label="${name} ${n0(v)} of ${tg} ${u}"><div class="bar" style="width:${w}%;background:var(${c})"></div></div></div>`;
-    }).join('');
-    let wk = '';
-    for (let i = 6; i >= 0; i--) {
-      const d = addDays(today, -i), f = foodBy[d], p = f ? f.protein : 0, h = Math.min(p / T.protein, 1) * 100;
-      wk += `<div class="d${i === 0 ? ' today' : ''}" title="${fmtDay(d)}: ${f ? n0(p) + ' g' : 'nothing logged'}"><div class="col"><div class="fill${p >= T.protein ? ' hit' : ''}" style="height:${h}%"></div></div><span class="val">${f ? n0(p) : '-'}</span><span class="lab">${parse(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</span></div>`;
-    }
-    $('#week').innerHTML = wk;
+    const t = Object.assign({ date: today, calories: 0, protein: 0, carbs: 0, fat: 0, entries: 0 }, foodBy[today]);
+    renderToday(D, T, t); renderWeek(D, T, foodBy); renderDrinks(D, foodBy); renderLunch(D, t); renderRecipes(); renderMonth();
 
     // entries
-    const src = { photo: 'Photo', 'photo+text': 'Photo+text', text: 'Text', default: 'Default' };
-    $('#entries').innerHTML = (D.todayEntries || []).map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div><button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button></li>`).join('') || '<li style="display:block;color:var(--muted);font-size:13px">Nothing logged yet today.</li>';
+    const src = { photo: 'Photo', 'photo+text': 'Photo+text', text: 'Text', default: 'Default', lunch: 'Lunch', drink: 'Drink' };
+    $('#entries').innerHTML = (D.todayEntries || []).map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div><button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button></li>`).join('') || '<li style="display:block;color:var(--muted);font-size:13px">Nothing logged yet today.</li>';
 
     renderStrength(); renderRecent(); renderLong();
     $('#foot').textContent = DEMO ? 'Example data' : 'Updated ' + new Date(D.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -881,19 +1114,25 @@ details.settings summary { cursor: pointer; font-weight: 600; }
     for (let k2 = 200; k2 >= 0; k2--) {
       const d = addDays(today, -k2); if (k2 > 0 && r() < 0.12) continue;
       const p = Math.round(140 + r() * 70), c = Math.round(1900 + r() * 900);
-      food.push({ date: d, calories: c, protein: p, carbs: Math.round(c * 0.42 / 4), fat: Math.round(c * 0.3 / 9), entries: 4 });
+      const u = r() < 0.25 ? +(2 + r() * 8).toFixed(1) : 0;
+      food.push({ date: d, calories: c, protein: p, carbs: Math.round(c * 0.42 / 4), fat: Math.round(c * 0.3 / 9), entries: 4, fibre: Math.round(14 + r() * 20), fv: Math.round(1 + r() * 4), quality: +(0.4 + r() * 0.6).toFixed(2), units: u, drinks: {}, done: k2 > 0, lunch: '' });
     }
     const entries = [
-      { id: 'd1', time: '07:12', source: 'default', description: 'Morning smoothie', calories: 718, protein: 73, carbs: 61, fat: 21, note: '50g oats, 15g peanut butter, 1 banana, 75g BULK vegan protein, 50g greek yoghurt' },
+      { id: 'd1', time: '07:12', source: 'default', description: 'Morning smoothie', calories: 718, protein: 73, carbs: 61, fat: 21, note: 'Whey, creatine, oats, banana, yoghurt, berries, flax' },
       { id: 'd2', time: '13:05', source: 'photo+text', description: 'Chicken and rice bowl', calories: 640, protein: 52, carbs: 78, fat: 11, note: '100g rice, 200g chicken' },
       { id: 'd3', time: '16:40', source: 'text', description: 'Flat white and banana', calories: 208, protein: 12, carbs: 34, fat: 5, note: '' }
     ];
     const tf = food.find((f) => f.date === today);
     Object.assign(tf, entries.reduce((a, e) => ({ calories: a.calories + e.calories, protein: a.protein + e.protein, carbs: a.carbs + e.carbs, fat: a.fat + e.fat }), { calories: 0, protein: 0, carbs: 0, fat: 0 }));
-    return (window.__demo = { ok: true, version: 2, generated: new Date().toISOString(), today, mode: 'home', targets: { calories: 2355, protein: 180, carbs: 240, fat: 75 }, food, todayEntries: entries, health, activity, lifts, sessions });
+    Object.assign(tf, { fibre: 15, fv: 2, quality: 0.85, units: 4.6, drinks: { pint: 2 }, done: false });
+    return (window.__demo = { ok: true, version: 3, generated: new Date().toISOString(), today, mode: 'home', targets: { calories: 2355, protein: 180, carbs: 240, fat: 75, fibre: 30 }, food, todayEntries: entries, health, activity, lifts, sessions });
   }
   function demoPost(type, body) {
     const D = DATA, tf = D.food.find((f) => f.date === D.today);
+    if (type === 'done') { tf.done = body.done; return { ok: true }; }
+    if (type === 'drink') { const d = DRINKS.find((x) => x[0] === body.drink), n = (tf.drinks[d[0]] || 0) + body.n; if (n < 0) return { ok: true }; tf.drinks[d[0]] = n; tf.units = Math.max(0, +(tf.units + body.n * d[3]).toFixed(1)); tf.calories += body.n * d[4]; return { ok: true }; }
+    if (type === 'lunch') { const move = (id, k) => { const x = RECIPES.find((q) => q.id === id); if (x) { tf.calories += k * x.kcal; tf.protein += k * x.protein; tf.fibre += k * x.fibre; tf.fv += k * 2; } }; move(tf.lunch, -1); tf.lunch = body.which; move(tf.lunch, 1); return { ok: true }; }
+    if (type === 'drinktext') return { ok: true, message: 'Example only: connect your Sheet and your typed drinks are added to the log.' };
     if (type === 'mode') { D.mode = body.mode; return { ok: true }; }
     if (type === 'delete') { const e = D.todayEntries.find((x) => x.id === body.id); D.todayEntries = D.todayEntries.filter((x) => x.id !== body.id); if (e) ['calories', 'protein', 'carbs', 'fat'].forEach((k) => (tf[k] -= e[k])); return { ok: true }; }
     if (type === 'food') {
