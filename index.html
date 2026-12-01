@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v3. One phone-width column: score today > week > drinks and lunch > log > month > strength > trends > year > recipes. */
+/* Fuel Log v3.1. One column on phones, two when wide: score today > week > log > lunch and drinks > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -298,6 +298,45 @@ button.tile { cursor: pointer; }
   .card { animation: rise .45s ease both; }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
+/* v3.1: fits any screen, including the iPhone Duo cover (short and wide) and open (two columns).
+   Sizes come from the window, never from the device name. */
+:root { --pl: max(16px, env(safe-area-inset-left, 0px)); --pr: max(16px, env(safe-area-inset-right, 0px)); }
+.top-in { padding-left: var(--pl); padding-right: var(--pr); }
+.wrap { padding-left: var(--pl); padding-right: var(--pr); grid-template-columns: minmax(0, 1fr); }
+.colL, .colR { display: contents; }
+#today { order: 1; margin-left: calc(-1 * var(--pl)); margin-right: calc(-1 * var(--pr)); padding-left: calc(var(--pl) + 2px); padding-right: calc(var(--pr) + 2px); }
+#banner { order: 2; } #weekCard { order: 3; } #logCard { order: 4; } #lunchCard { order: 5; } #drinkCard { order: 6; }
+.colL > .sec { order: 7; } .wrap > .sec { order: 8; } #settings { order: 9; } #foot { order: 10; }
+
+/* short screens: ring on the left, the three scores stacked beside it, so today fits without scrolling */
+@media (max-width: 639px) and (max-height: 740px) {
+  .top-in { padding-top: 8px; padding-bottom: 8px; }
+  .logo { width: 38px; height: 38px; border-radius: 12px; font-size: 23px; }
+  .brand h1 { font-size: 19px; }
+  #today { grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 10px 14px; align-items: center; padding-top: 4px; padding-bottom: 14px; border-radius: 0 0 26px 26px; }
+  #today .eyebrow, #today .more, #today .btn.full { grid-column: 1 / -1; }
+  #today .sring { width: 100%; height: auto; aspect-ratio: 1; max-width: 190px; }
+  #today .tiles { grid-template-columns: 1fr; gap: 6px; }
+  #today .tile { grid-template-columns: 1fr auto; text-align: left; padding: 7px 11px; border-radius: 13px; column-gap: 8px; align-items: baseline; }
+  #today .tile .h { grid-column: 1; grid-row: 1; }
+  #today .tile .s { grid-column: 1; grid-row: 2; }
+  #today .tile b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 20px; }
+}
+/* very short (phone on its side): let the header scroll away */
+@media (max-height: 480px) { .top { position: static; } }
+
+/* open Duo and other wide screens: two equal columns, so the fold falls in the gap between them */
+@media (min-width: 640px) {
+  .top-in, .wrap { max-width: 1100px; }
+  .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 16px; }
+  .wrap > * { grid-column: 1 / -1; }
+  .wrap > .colL, .wrap > .colR { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; grid-column: auto; }
+  .wrap > .colL { order: 3; } .wrap > .colR { order: 4; } .wrap > #banner { order: 1; }
+  .colL > .sec { margin-top: 0; }
+  #today { margin: 0; border-radius: 28px; padding: 16px 16px 18px; }
+  .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .keys, #recipes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px !important; align-items: start; }
+}
 </style>
 </head>
 <body>
@@ -310,6 +349,7 @@ button.tile { cursor: pointer; }
 </div></header>
 
 <main class="wrap">
+  <div class="colL">
   <section class="today card" id="today" aria-label="Today">
     <span class="eyebrow" id="scoreLab">Today's score so far</span>
     <div class="sring" id="sring"></div>
@@ -318,31 +358,28 @@ button.tile { cursor: pointer; }
     <button class="btn full" id="doneBtn">I've logged everything today</button>
   </section>
 
-  <div class="banner" id="banner" hidden></div>
-
-  <section class="card panel" aria-label="Last 7 days">
+  <section class="card panel" id="weekCard" aria-label="Last 7 days">
     <div class="head"><h3>Last 7 days</h3><span class="eyebrow">Score</span></div>
     <div class="dots7" id="week"></div>
     <div class="stats" id="wstats"></div>
   </section>
 
-  <section class="card panel" aria-label="Lunch today">
-    <div class="head"><h3>Lunch today</h3><span class="eyebrow">Tick what you had</span></div>
-    <div id="lunch" style="display:grid;gap:8px"></div>
-    <div class="status" id="actStatus" aria-live="polite"></div>
-  </section>
-
-  <section class="card panel" aria-label="Drinks">
-    <div class="head"><h3>Drinks</h3><span class="eyebrow">This week</span></div>
-    <div id="drinks" style="display:grid;gap:10px"></div>
-    <div class="drinktext">
-      <textarea id="drinkNote" aria-label="Type what you drank" placeholder="Or type it, e.g. 4 pints and 2 vodka Diet Cokes last night"></textarea>
-      <button class="btn primary" id="drinkAdd">Add to log</button>
-      <div class="status" id="drinkStatus" aria-live="polite"></div>
+  <section class="sec" aria-labelledby="monthH">
+    <div class="sechead">
+      <div><span class="eyebrow">Month view</span><h2 id="monthH"></h2></div>
+      <div class="monthnav"><button id="mPrev" aria-label="Previous month">‹</button><button id="mNext" aria-label="Next month">›</button></div>
     </div>
+    <div class="card panel"><div class="cal" id="cal"></div>
+      <div class="key3"><span><i style="background:var(--dg)"></i>75+</span><span><i style="background:var(--da)"></i>50 to 74</span><span><i style="background:var(--dr)"></i>under 50</span><span><i style="background:var(--dn)"></i>not fully logged</span><span><i style="border:2px solid var(--dr)"></i>drinks (thicker = more)</span></div>
+    </div>
+    <div id="mweight"></div>
   </section>
+  </div>
 
-  <section class="card log" aria-label="Log a meal">
+  <div class="banner" id="banner" hidden></div>
+
+  <div class="colR">
+  <section class="card log" id="logCard" aria-label="Log a meal">
     <div class="head"><h3>Log a meal</h3><span class="eyebrow">Photo, text, or both</span></div>
     <div class="row">
       <label class="btn accent" for="photo">
@@ -358,16 +395,22 @@ button.tile { cursor: pointer; }
     <ul class="entries" id="entries" aria-label="Today's entries"></ul>
   </section>
 
-  <section class="sec" aria-labelledby="monthH">
-    <div class="sechead">
-      <div><span class="eyebrow">Month view</span><h2 id="monthH"></h2></div>
-      <div class="monthnav"><button id="mPrev" aria-label="Previous month">‹</button><button id="mNext" aria-label="Next month">›</button></div>
-    </div>
-    <div class="card panel"><div class="cal" id="cal"></div>
-      <div class="key3"><span><i style="background:var(--dg)"></i>75+</span><span><i style="background:var(--da)"></i>50 to 74</span><span><i style="background:var(--dr)"></i>under 50</span><span><i style="background:var(--dn)"></i>not fully logged</span><span><i style="border:2px solid var(--dr)"></i>drinks (thicker = more)</span></div>
-    </div>
-    <div id="mweight"></div>
+  <section class="card panel" id="lunchCard" aria-label="Lunch today">
+    <div class="head"><h3>Lunch today</h3><span class="eyebrow">Tick what you had</span></div>
+    <div id="lunch" style="display:grid;gap:8px"></div>
+    <div class="status" id="actStatus" aria-live="polite"></div>
   </section>
+
+  <section class="card panel" id="drinkCard" aria-label="Drinks">
+    <div class="head"><h3>Drinks</h3><span class="eyebrow">This week</span></div>
+    <div id="drinks" style="display:grid;gap:10px"></div>
+    <div class="drinktext">
+      <textarea id="drinkNote" aria-label="Type what you drank" placeholder="Or type it, e.g. 4 pints and 2 vodka Diet Cokes last night"></textarea>
+      <button class="btn primary" id="drinkAdd">Add to log</button>
+      <div class="status" id="drinkStatus" aria-live="polite"></div>
+    </div>
+  </section>
+  </div>
 
   <section class="sec" aria-labelledby="strH">
     <div class="sechead">
@@ -546,7 +589,7 @@ button.tile { cursor: pointer; }
     $('#scoreLab').textContent = done ? "Today's score" : "Today's score so far";
     $('#sring').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Score ${s ?? 0} out of 100${u ? ', ' + u1(u) + ' units of alcohol' : ''}">` +
       (u ? `<circle cx="100" cy="100" r="93" fill="none" stroke="#ff3d63" stroke-width="${ringW(u) * 2}"/>` : '') + arcs +
-      `<text class="big" x="100" y="112" text-anchor="middle">${s ?? 0}</text><text class="sm" x="100" y="134" text-anchor="middle">${u ? u1(u) + ' units' : done && s != null ? verdict : 'out of 100'}</text></svg>`;
+      `<text class="big" x="100" y="112" text-anchor="middle">${s ?? 0}</text><text class="sm" x="100" y="134" text-anchor="middle">${u ? u1(u) + (u === 1 ? ' unit' : ' units') : done && s != null ? verdict : 'out of 100'}</text></svg>`;
     const q = p[2][1], word = q == null ? '-' : q >= 0.8 ? 'Great' : q >= 0.55 ? 'Good' : q >= 0.3 ? 'Fair' : 'Low';
     const tile = (tag, i, name, val, sub, extra = '') => `<${tag} class="tile"${extra}><span class="h" style="color:${COL[i]}">● ${name}</span><b class="num">${val}</b><span class="s">${sub}</span></${tag}>`;
     $('#tiles').innerHTML = tile('div', 0, 'Protein', n0(t.protein) + ' g', 'of ' + T.protein) + tile('div', 1, 'Calories', n0(t.calories), 'of ' + n0(T.calories)) +
@@ -1009,7 +1052,10 @@ button.tile { cursor: pointer; }
     svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
     svg.addEventListener('pointerleave', () => { tip.hidden = true; g.setAttribute('visibility', 'hidden'); });
   }
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const live = charts.splice(0).filter((o) => o.plot.isConnected); live.forEach((o) => { charts.push(o); draw(o); }); }, 120); });
+  let rt, lastW = 0;
+  const redraw = () => { clearTimeout(rt); rt = setTimeout(() => { const live = charts.splice(0).filter((o) => o.plot.isConnected); live.forEach((o) => { charts.push(o); draw(o); }); }, 120); };
+  addEventListener('resize', redraw);
+  if (window.ResizeObserver) new ResizeObserver((e) => { const w = Math.round(e[0].contentRect.width); if (w !== lastW) { lastW = w; redraw(); } }).observe(document.querySelector('.wrap'));
 
   // ---------- interactions ----------
   document.querySelectorAll('#range button').forEach((b) => b.addEventListener('click', () => {
