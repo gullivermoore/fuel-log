@@ -1572,7 +1572,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       const fresh = await res.clone().text();
       const saved = await caches.match('index.html');
       if (saved && (await saved.text()) !== fresh) {
-        await (await caches.open('fuel-v2')).put('index.html', res);
+        await (await caches.open('fuel-v3')).put('index.html', res);
         showUpdate();
       }
     } catch (e) {} finally { checking = false; }

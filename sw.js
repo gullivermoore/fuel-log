@@ -1,11 +1,14 @@
 // Fuel Log: open the app from the phone's own copy, then check for a newer one in the background.
 // Your data never passes through here: requests to Google Apps Script are left alone.
-const CACHE = 'fuel-v2';   // v2 (1 Dec 2026): forces phones stuck on an old copy to take the latest page
+const CACHE = 'fuel-v3';   // v3 (1 Dec 2026): new name clears old copies; rename again if a phone gets stuck
 const PAGE = './index.html';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
-    .then((c) => c.addAll([new Request(PAGE, { cache: 'reload' }), './icon.png', './manifest.webmanifest']))
+    .then((c) => Promise.all([
+      fetch(PAGE + '?fresh=' + Date.now(), { cache: 'no-store' }).then((res) => { if (!res.ok) throw new Error('page'); return c.put(PAGE, res); }),
+      c.addAll(['./icon.png', './manifest.webmanifest'])
+    ]))
     .then(() => self.skipWaiting()));
 });
 
@@ -33,6 +36,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== location.origin && !font) return;
+  if (url.search && !font && req.mode !== 'navigate') return;   // update checks (?fresh=) always go to the network and are never saved
 
   if (req.mode === 'navigate') {
     const cached = caches.match(PAGE);
