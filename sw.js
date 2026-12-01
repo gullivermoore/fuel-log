@@ -16,7 +16,7 @@ self.addEventListener('activate', (e) => {
 });
 
 async function refreshPage(cached, clientId) {
-  const res = await fetch(PAGE, { cache: 'no-cache' });
+  const res = await fetch(PAGE + '?fresh=' + Date.now(), { cache: 'no-store' });   // the query skips GitHub's 10 minute server cache
   if (!res.ok) return res;
   const copy = res.clone();
   const changed = cached && (await cached.clone().text()) !== (await res.clone().text());
