@@ -295,8 +295,6 @@ button.tile { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .ring circle.p { transition: stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1); }
   .track .bar, .week .fill, .sbar .now { transition: width .6s ease, height .6s ease; }
-  .card { animation: rise .45s ease both; }
-  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
 /* v3.1: fits any screen, including the iPhone Duo cover (short and wide) and open (two columns).
    Sizes come from the window, never from the device name. */
@@ -314,7 +312,7 @@ button.tile { cursor: pointer; }
   .logo { width: 38px; height: 38px; border-radius: 12px; font-size: 23px; }
   .brand h1 { font-size: 19px; }
   #today { grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 10px 14px; align-items: center; padding-top: 4px; padding-bottom: 14px; border-radius: 0 0 26px 26px; }
-  #today .eyebrow, #today .more, #today .btn.full { grid-column: 1 / -1; }
+  #today .daynav, #today .more, #today .daylist { grid-column: 1 / -1; }
   #today .sring { width: 100%; height: auto; aspect-ratio: 1; max-width: 190px; }
   #today .tiles { grid-template-columns: 1fr; gap: 6px; }
   #today .tile { grid-template-columns: 1fr auto; text-align: left; padding: 7px 11px; border-radius: 13px; column-gap: 8px; align-items: baseline; }
@@ -337,9 +335,40 @@ button.tile { cursor: pointer; }
   .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
   .keys, #recipes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px !important; align-items: start; }
 }
+/* day arrows and the list for a past day */
+.daynav { width: 100%; display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; text-align: center; }
+.daynav button { border: 0; background: rgb(255 255 255 / .12); color: #fff; width: 36px; height: 30px; border-radius: 10px; font-size: 18px; line-height: 1; }
+.daynav button:disabled { opacity: .25; }
+.daylist { width: 100%; background: rgb(255 255 255 / .06); border-radius: 16px; padding: 4px 14px; font-size: 13px; }
+.daylist div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; }
+.daylist div + div { border-top: 1px solid rgb(255 255 255 / .08); }
+.daylist .mono { white-space: nowrap; font-size: 11px; color: #a8d5c2; }
+#week [data-day] { cursor: pointer; }
+/* charts further down are only laid out when scrolled near */
+.wrap > .sec { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* v3.2 trial: full width on the folded iPhone Duo (Home Screen app only; the script at the end adds .cover).
+   The clock and Wi-Fi keep a clean block in the top right corner; everything else uses the whole screen. */
+.coverblock { display: none; }
+html.cover .coverblock { display: block; position: fixed; top: 0; right: 0; width: var(--col); height: 172px; background: var(--bg); border-radius: 0 0 0 26px; z-index: 30; pointer-events: none; }
+html.cover, html.cover body { overflow-x: hidden; }
+html.cover .top-in { padding-right: calc(var(--col) + 10px); gap: 8px; }
+html.cover .logo { width: 36px; height: 36px; font-size: 22px; }
+html.cover .brand h1 { font-size: 18px; }
+html.cover .top .seg button { padding: 6px 10px; }
+html.cover #today { grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: center; }
+html.cover #today .sring { margin-right: calc(var(--col) - var(--pr)); }
+html.cover #today .daynav { width: auto; justify-self: stretch; margin-right: calc(var(--col) - var(--pr)); }
+html.cover #today .sring { width: 190px; max-width: 190px; height: 190px; }
+html.cover #today .tiles { grid-column: 1 / -1; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+html.cover #today .tile { grid-template-columns: 1fr; text-align: center; padding: 9px 4px; }
+html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .s { grid-column: 1; grid-row: auto; }
+.check { display: flex; gap: 10px; align-items: center; margin-top: 14px; font-size: 14px; }
+.check input { width: 20px; height: 20px; }
 </style>
 </head>
 <body>
+<div class="coverblock" aria-hidden="true"></div>
 <header class="top"><div class="top-in">
   <div class="brand"><span class="logo" aria-hidden="true">🥕</span><div><h1>Fuel Log</h1><span class="eyebrow" id="dateLabel"></span></div></div>
   <div class="seg" role="group" aria-label="Daily default">
@@ -351,11 +380,11 @@ button.tile { cursor: pointer; }
 <main class="wrap">
   <div class="colL">
   <section class="today card" id="today" aria-label="Today">
-    <span class="eyebrow" id="scoreLab">Today's score so far</span>
+    <div class="daynav"><button id="dPrev" aria-label="Previous day">‹</button><span class="eyebrow" id="scoreLab">Today's score so far</span><button id="dNext" aria-label="Next day">›</button></div>
     <div class="sring" id="sring"></div>
     <div class="tiles" id="tiles"></div>
     <div class="more" id="more" hidden></div>
-    <button class="btn full" id="doneBtn">I've logged everything today</button>
+    <div class="daylist" id="daylist" hidden></div>
   </section>
 
   <section class="card panel" id="weekCard" aria-label="Last 7 days">
@@ -458,6 +487,8 @@ button.tile { cursor: pointer; }
     <div class="field"><label for="apiUrl">Apps Script web app URL</label><input id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></div>
     <div class="field"><label for="apiKey">Access key</label><input id="apiKey" type="password" autocomplete="off"></div>
     <div class="row" style="margin-top:12px"><button class="btn primary" id="saveConn">Save and load</button><button class="btn" id="useDemo">Show example data</button></div>
+    <label class="check"><input type="checkbox" id="coverOn"> Full-width cover screen (trial)</label>
+    <p class="foot" id="screenInfo" style="text-align:left;margin-top:8px"></p>
   </details>
   <p class="foot" id="foot"></p>
 </main>
@@ -489,12 +520,17 @@ button.tile { cursor: pointer; }
 
   // ---------- data ----------
   // The last good feed is kept on the phone. On open it paints straight away, then the fresh feed replaces it.
-  let haveLive = false, lastLoad = 0, loadSeq = 0;
+  let haveLive = false, lastLoad = 0, loadSeq = 0, haveFetched = false, drawn = false, posted = false, fetchSecs = 0, fullHistory = null;
+  // Ask for fresh data first thing, before any drawing
+  let early = (() => { const a = store.get('api'), k = store.get('key'); if (!a || !k || store.get('demo') === '1') return null; const p = fetch(a + '?key=' + encodeURIComponent(k) + '&t=' + Date.now()).then((r) => r.json()); p.catch(() => {}); return p; })();
   function saveFeed(j) { try { store.set('feed', JSON.stringify(j)); } catch (e) {} }
   function savedFeed() {
     try {
       const j = JSON.parse(store.get('feed') || 'null');
-      return j && j.ok && j.today === iso(new Date()) ? j : null;   // only trust a copy from today
+      if (!j || !j.ok) return null;
+      const now = iso(new Date());
+      // An older copy still shows history at once; today starts empty until the fresh data lands
+      return j.today === now ? j : Object.assign(j, { today: now, todayEntries: [], stale: true });
     } catch (e) { return null; }
   }
   async function load() {
@@ -508,11 +544,13 @@ button.tile { cursor: pointer; }
     }
     $('#foot').textContent = 'Updating...';
     try {
-      const r = await fetch(api + '?key=' + encodeURIComponent(key) + '&t=' + Date.now());
-      const j = await r.json();
+      const t0 = performance.now();
+      const j = early && !haveFetched ? await early : await fetchFeed(api, key);
+      haveFetched = true; early = null;
+      fetchSecs = (performance.now() - t0) / 1000;
       if (!j.ok) throw new Error(j.error || 'Feed error');
       if (seq !== loadSeq) return;
-      DATA = j; haveLive = true; saveFeed(j); render();
+      apply(j);
     } catch (e) {
       if (seq !== loadSeq) return;
       if (haveLive) { $('#foot').textContent = 'Showing saved data'; showBanner('<b>Could not refresh.</b> ' + esc(e.message) + '. Showing the last saved data.'); return; }
@@ -520,11 +558,23 @@ button.tile { cursor: pointer; }
       showBanner('<b>Could not reach your Sheet.</b> ' + esc(e.message) + '. Showing example data. Check the connection settings at the bottom.');
     }
   }
+  const fetchFeed = (api, key, extra = '') => fetch(api + '?key=' + encodeURIComponent(key) + extra + '&t=' + Date.now()).then((r) => r.json());
+  const sameData = (a, b) => JSON.stringify(Object.assign({}, a, { generated: 0 })) === JSON.stringify(Object.assign({}, b, { generated: 0 }));
+  function apply(j) {
+    const unchanged = DATA && !DEMO && drawn && sameData(DATA, j);
+    DATA = j; haveLive = true; saveFeed(j);
+    if (unchanged) { $('#banner').hidden = true; footer(); } else render();
+  }
+  function footer() {
+    $('#foot').textContent = DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : '');
+  }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
+    body = Object.assign({ feed: 1 }, body);
     const r = await fetch(store.get('api') + '?key=' + encodeURIComponent(store.get('key')) + '&type=' + type, { method: 'POST', body: JSON.stringify(body) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'Something went wrong');
+    if (j.feed) { loadSeq++; lastLoad = Date.now(); apply(j.feed); posted = true; }   // the new data came back with the reply
     return j;
   }
 
@@ -574,9 +624,20 @@ button.tile { cursor: pointer; }
       (label != null ? `<text x="18" y="21.5" text-anchor="middle" style="font:${isToday ? 800 : 600} 10px var(--f-mono);fill:${ok ? '#08120c' : 'var(--ink)'}">${label}</text>` : '') + '</svg>';
   }
 
-  let showMore = false;
+  let showMore = false, viewDate = '';
+  const BACK_DAYS = 13;
+  function dayData(date) {
+    const f = DATA.food.find((x) => x.date === date);
+    return Object.assign({ date, calories: 0, protein: 0, carbs: 0, fat: 0, entries: 0 }, f);
+  }
+  // Past days come from data already on the phone, so moving between them is instant
+  function renderDay() {
+    if (viewDate >= DATA.today) viewDate = '';
+    renderToday(DATA, DATA.targets, dayData(viewDate || DATA.today));
+  }
+  function showDay(date) { viewDate = date >= DATA.today ? '' : date; renderDay(); }
   function renderToday(D, T, t) {
-    const done = !!t.done, u = unitsOf(t), s = score(t, T, done), p = parts(t, T, done);
+    const past = t.date !== D.today, done = past, u = unitsOf(t), s = score(t, T, done), p = parts(t, T, done);
     const COL = ['#3ee0ff', '#ffb627', '#4dff91'], C = 2 * Math.PI * 76, gap = 14;
     let at = gap / 2 + 4, arcs = '';
     p.forEach(([w, v], i) => {
@@ -586,7 +647,13 @@ button.tile { cursor: pointer; }
       at += full;
     });
     const verdict = s >= 75 ? 'green day' : s >= 50 ? 'amber day' : 'red day';
-    $('#scoreLab').textContent = done ? "Today's score" : "Today's score so far";
+    const ago = Math.round((parse(D.today) - parse(t.date)) / DAY);
+    $('#scoreLab').textContent = D.stale && !past ? 'Today · updating' : !past ? "Today's score so far" :
+      (ago === 1 ? 'Yesterday' : parse(t.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })) + (!t.entries ? ' · nothing logged' : complete(t) ? '' : ' · partly logged');
+    $('#dPrev').disabled = ago >= BACK_DAYS; $('#dNext').disabled = !past;
+    const list = past ? (D.recentEntries && D.recentEntries[t.date]) || [] : [];
+    $('#daylist').hidden = !list.length;
+    $('#daylist').innerHTML = list.map(([name, kcal, pro]) => `<div><span>${esc(name)}</span><span class="mono">${n0(kcal)} kcal · ${n0(pro)} g</span></div>`).join('');
     $('#sring').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Score ${s ?? 0} out of 100${u ? ', ' + u1(u) + ' units of alcohol' : ''}">` +
       (u ? `<circle cx="100" cy="100" r="93" fill="none" stroke="#ff3d63" stroke-width="${ringW(u) * 2}"/>` : '') + arcs +
       `<text class="big" x="100" y="112" text-anchor="middle">${s ?? 0}</text><text class="sm" x="100" y="134" text-anchor="middle">${u ? u1(u) + (u === 1 ? ' unit' : ' units') : done && s != null ? verdict : 'out of 100'}</text></svg>`;
@@ -597,13 +664,12 @@ button.tile { cursor: pointer; }
     const row = (a, v, tg, unit) => `<div><span>${a}</span><span class="mono">${v == null ? '-' : u1(v)} / ${tg}${unit}</span></div>`;
     $('#more').hidden = !showMore;
     $('#more').innerHTML = row('Fibre', t.fibre, T.fibre || 30, ' g') + row('Fruit and veg', t.fv, 5, '') + row('Carbs', t.carbs, T.carbs, ' g') + row('Fat', t.fat, T.fat, ' g');
-    const b = $('#doneBtn'); b.classList.toggle('on', done); b.textContent = done ? '✓ Day complete' : "I've logged everything today"; b.disabled = (D.version || 0) < 3;
   }
 
   function renderWeek(D, T, by) {
     const today = D.today, days = [];
     for (let i = 6; i >= 0; i--) days.push(addDays(today, -i));
-    $('#week').innerHTML = days.map((d) => { const f = by[d]; return `<div>${dot(d, f, T, complete(f) ? score(f, T) : null, d === today)}<div class="lab">${parse(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</div></div>`; }).join('');
+    $('#week').innerHTML = days.map((d) => { const f = by[d]; return `<div data-day="${d}">${dot(d, f, T, complete(f) ? score(f, T) : null, d === today)}<div class="lab">${parse(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</div></div>`; }).join('');
     const full = days.map((d) => by[d]).filter(complete);
     const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
     const wOf = (from, to) => mean(D.health.filter((h) => h.weight != null && h.date >= from && h.date <= to).map((h) => h.weight));
@@ -663,14 +729,13 @@ button.tile { cursor: pointer; }
 
   async function act(type, body) {
     const s = $('#actStatus'); s.textContent = '';
-    document.querySelectorAll('[data-drink], [data-lunch], #doneBtn').forEach((b) => (b.disabled = true));
+    document.querySelectorAll('[data-drink], [data-lunch]').forEach((b) => (b.disabled = true));
     try { await post(type, body); await reload(); }
     catch (e) { render(); s.textContent = e.message; alert(e.message); }
   }
   $('#drinks').addEventListener('click', (ev) => { const b = ev.target.closest('[data-drink]'); if (b) act('drink', { drink: b.dataset.drink, n: +b.dataset.n }); });
   $('#lunch').addEventListener('click', (ev) => { const b = ev.target.closest('[data-lunch]'); if (b) act('lunch', { which: b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.lunch }); });
-  $('#doneBtn').addEventListener('click', () => { const t = DATA.food.find((f) => f.date === DATA.today); act('done', { done: !(t && t.done) }); });
-  $('#tiles').addEventListener('click', (ev) => { if (ev.target.closest('#qBtn')) { showMore = !showMore; render(); } });
+  $('#tiles').addEventListener('click', (ev) => { if (ev.target.closest('#qBtn')) { showMore = !showMore; renderDay(); } });
   $('#drinkAdd').addEventListener('click', async () => {
     const text = $('#drinkNote').value.trim(), out = $('#drinkStatus'), b = $('#drinkAdd');
     if (!text) { out.textContent = 'Type what you had first.'; return; }
@@ -680,10 +745,15 @@ button.tile { cursor: pointer; }
     catch (e) { out.textContent = e.message; }
     b.disabled = false;
   });
+  $('#dPrev').addEventListener('click', () => showDay(addDays(viewDate || DATA.today, -1)));
+  $('#dNext').addEventListener('click', () => showDay(addDays(viewDate || DATA.today, 1)));
+  $('#week').addEventListener('click', (ev) => { const d = ev.target.closest('[data-day]'); if (d) { showDay(d.dataset.day); $('#today').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
   $('#mPrev').addEventListener('click', () => { monthOff--; renderMonth(); });
   $('#mNext').addEventListener('click', () => { monthOff++; renderMonth(); });
 
   // ---------- render ----------
+  let laterId = 0;
+  function later(fn) { const id = ++laterId; requestAnimationFrame(() => setTimeout(() => { if (id === laterId) fn(); }, 0)); }
   function render() {
     const D = DATA, T = D.targets, today = D.today;
     charts.length = 0;
@@ -695,14 +765,14 @@ button.tile { cursor: pointer; }
 
     const foodBy = Object.fromEntries(D.food.map((f) => [f.date, f]));
     const t = Object.assign({ date: today, calories: 0, protein: 0, carbs: 0, fat: 0, entries: 0 }, foodBy[today]);
-    renderToday(D, T, t); renderWeek(D, T, foodBy); renderDrinks(D, foodBy); renderLunch(D, t); renderRecipes(); renderMonth();
+    renderDay(); renderWeek(D, T, foodBy); renderDrinks(D, foodBy); renderLunch(D, t);
 
     // entries
     const src = { photo: 'Photo', 'photo+text': 'Photo+text', text: 'Text', default: 'Default', lunch: 'Lunch', drink: 'Drink' };
     $('#entries').innerHTML = (D.todayEntries || []).map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div><button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button></li>`).join('') || '<li style="display:block;color:var(--muted);font-size:13px">Nothing logged yet today.</li>';
 
-    renderStrength(); renderRecent(); renderLong();
-    $('#foot').textContent = DEMO ? 'Example data' : 'Updated ' + new Date(D.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    later(() => { renderRecipes(); renderMonth(); renderStrength(); renderRecent(); renderLong(); });
+    drawn = true; footer();
   }
 
   // ---------- series helpers ----------
@@ -913,7 +983,16 @@ button.tile { cursor: pointer; }
   }
 
   function renderLong() {
-    const D = DATA, host = $('#long'); host.innerHTML = '';
+    if (longMode !== '1y' && DATA.slim && !DEMO) {
+      if (!fullHistory) {
+        $('#long').innerHTML = '<div class="card empty">Loading all your history...</div>';
+        fullHistory = fetchFeed(store.get('api'), store.get('key'), '&all=1').then((j) => { if (!j.ok) throw new Error(j.error); fullHistory = j; renderLong(); })
+          .catch(() => { fullHistory = null; $('#long').innerHTML = '<div class="card empty">Could not load. Tap All again.</div>'; });
+        return;
+      }
+      if (fullHistory.then) return;
+    }
+    const D = longMode !== '1y' && DATA.slim && fullHistory ? fullHistory : DATA, host = $('#long'); host.innerHTML = '';
     const to = D.today, yr = longMode === '1y';
     let from = addDays(to, -364);
     if (!yr) {
@@ -1115,11 +1194,11 @@ button.tile { cursor: pointer; }
     b.disabled = true;
     try { await post('delete', { id: b.dataset.id }); await reload(); } catch (e) { $('#logStatus').textContent = e.message; }
   });
-  async function reload() { if (DEMO) { render(); } else { await load(); } }
+  async function reload() { if (DEMO) { render(); } else if (posted) { posted = false; } else { await load(); } }
 
   $('#apiUrl').value = store.get('api'); $('#apiKey').value = store.get('key');
-  $('#saveConn').addEventListener('click', () => { store.set('api', $('#apiUrl').value.trim()); store.set('key', $('#apiKey').value.trim()); store.set('demo', '0'); $('#banner').hidden = true; load(); });
-  $('#useDemo').addEventListener('click', () => { store.set('demo', '1'); load(); });
+  $('#saveConn').addEventListener('click', () => { store.set('api', $('#apiUrl').value.trim()); store.set('key', $('#apiKey').value.trim()); store.set('demo', '0'); $('#banner').hidden = true; haveFetched = true; early = null; haveLive = false; drawn = false; load(); });
+  $('#useDemo').addEventListener('click', () => { store.set('demo', '1'); drawn = false; load(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !DEMO && Date.now() - lastLoad > 30000) load(); });
 
   // ---------- example data ----------
@@ -1190,6 +1269,113 @@ button.tile { cursor: pointer; }
 
   load();
 })();
+</script>
+<script>
+/* Full-width trial for the folded iPhone Duo. iOS lays a Home Screen app out 382 of the cover screen's 466 points.
+   A numeric viewport claims the full width, but iOS then ignores taps and drags in the right-hand column,
+   so they are passed on here. Technique adapted from github.com/coder/xum (iosCoverColumn.ts).
+   Does nothing anywhere else. Turn it off under Connection. */
+(() => {
+  const root = document.documentElement, meta = document.querySelector('meta[name="viewport"]');
+  const box = document.getElementById('coverOn'), info = document.getElementById('screenInfo');
+  const BASE = meta.content;
+  const off = () => { try { return localStorage.getItem('fuel.cover') === 'off'; } catch (e) { return false; } };
+  let col = 0, edge = 0, key = '';
+  box.checked = !off();
+  box.addEventListener('change', () => { try { localStorage.setItem('fuel.cover', box.checked ? 'on' : 'off'); } catch (e) {} location.reload(); });
+
+  const geometry = () => screen.width + ':' + innerWidth + ':' + matchMedia('(orientation: portrait)').matches;
+  function rightInset() {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;top:0;left:0;height:0;width:env(safe-area-inset-right,0px);visibility:hidden';
+    root.appendChild(d); const w = d.getBoundingClientRect().width; d.remove(); return w;
+  }
+  function sync() {
+    meta.content = BASE;
+    const w = root.clientWidth, h = root.clientHeight, gap = screen.width - w, inset = rightInset();
+    const take = navigator.standalone === true && !off() && screen.width <= 600 && h > w && gap > 0 && gap <= 120 && inset === 0;
+    info.textContent = 'Screen ' + screen.width + ' x ' + screen.height + ', page ' + w + ' x ' + h + ', inset ' + inset + (take ? ', full width on' : '');
+    col = take ? gap : 0; edge = w;
+    if (take) {
+      meta.content = BASE.replace('width=device-width', 'width=' + screen.width + ', height=' + h);
+      root.style.setProperty('--col', col + 'px');
+    }
+    root.classList.toggle('cover', take);
+    key = geometry();
+  }
+  const check = () => { if (geometry() !== key) sync(); };
+  sync();
+  addEventListener('resize', check);
+  if (window.visualViewport) visualViewport.addEventListener('resize', check);
+  if (window.ResizeObserver) {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1';
+    document.body.appendChild(probe); new ResizeObserver(check).observe(probe);
+  }
+  addEventListener('scroll', () => { if (col && window.scrollX) window.scrollTo(0, window.scrollY); });
+
+  // ---- taps and drags that start in the right-hand column ----
+  let g = null, pan = null, glideId = 0;
+  function under(x, y) {            // iOS will not hit-test past the old edge, so shift the page for one instant
+    root.style.transform = 'translateX(-' + col + 'px)';
+    const el = document.elementFromPoint(x - col, y);
+    root.style.transform = '';
+    return el;
+  }
+  const opts = { capture: true, passive: false };
+  addEventListener('touchstart', (e) => {
+    cancelAnimationFrame(glideId); g = null; pan = null;
+    if (!col || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    pan = { x: t.clientX, y: t.clientY };
+    if (t.clientX < edge || t.clientY < 172) return;
+    const el = under(t.clientX, t.clientY);
+    if (el) g = { el, x: t.clientX, y: t.clientY, lastY: t.clientY, lastT: e.timeStamp, v: 0, moved: false };
+  }, opts);
+  addEventListener('touchmove', (e) => {
+    if (!col || !e.touches.length) return;
+    const t = e.touches[0];
+    if (!g) {                       // stop a sideways swipe from dragging the whole page across
+      if (pan && Math.abs(t.clientX - pan.x) > Math.max(10, Math.abs(t.clientY - pan.y)) && !e.target.closest('svg') && e.cancelable) e.preventDefault();
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+    if (Math.hypot(t.clientX - g.x, t.clientY - g.y) > 10) g.moved = true;
+    if (g.moved) {
+      const dy = g.lastY - t.clientY, dt = Math.max(1, e.timeStamp - g.lastT);
+      window.scrollBy(0, dy); g.v = dy / dt; g.lastY = t.clientY; g.lastT = e.timeStamp;
+    }
+  }, opts);
+  addEventListener('touchend', (e) => {
+    const done = g; g = null;
+    if (!done) return;
+    if (e.cancelable) e.preventDefault();
+    if (done.moved) {               // keep a flick gliding
+      let v = e.timeStamp - done.lastT < 100 ? done.v : 0, last = performance.now();
+      const step = (now) => { const dt = now - last; last = now; v *= Math.pow(0.998, dt); window.scrollBy(0, v * dt); if (Math.abs(v) > 0.03) glideId = requestAnimationFrame(step); };
+      glideId = requestAnimationFrame(step);
+      return;
+    }
+    const field = done.el.closest('textarea, input:not([type="checkbox"]):not([type="file"]), select');
+    if (field) { field.focus(); return; }
+    const target = done.el.closest('button, label, summary, a, input') || done.el;
+    if (target.click) target.click(); else target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }, opts);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data !== 'updated') return;
+    if (document.getElementById('newVersion')) return;
+    const b = document.createElement('button');
+    b.id = 'newVersion'; b.textContent = 'New version ready. Tap to switch.';
+    b.style.cssText = 'position:fixed;left:16px;right:100px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));z-index:40;border:0;border-radius:14px;padding:14px;background:#4dff91;color:#04210f;font-weight:600';
+    b.addEventListener('click', () => location.reload());
+    document.body.appendChild(b);
+  });
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 </script>
 </body>
 </html>
