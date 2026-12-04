@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v3.5. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
+/* Fuel Log v3.7. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -126,13 +126,17 @@ textarea { width: 100%; min-height: 60px; border: 1px solid var(--line); border-
 .status { font-size: 13px; color: var(--ink-2); white-space: pre-line; }
 .status:empty { display: none; }
 .entries { list-style: none; margin: 0; padding: 0; display: grid; }
-.entries li { display: grid; grid-template-columns: 42px 1fr auto auto; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.entries li { display: grid; grid-template-columns: 42px 1fr auto auto auto; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
 .entries .t { font: 500 12px/1 var(--f-mono); color: var(--muted); }
 .entries .d { min-width: 0; }
 .entries .d div:first-child { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entries .d div + div { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entries .k { text-align: right; font: 500 12px/1.35 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
 .entries .k span { display: block; color: var(--protein); font-weight: 600; font-size: 13px; }
+.fs { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted); min-width: 34px; justify-content: flex-end; }
+.fs i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.daylist .fs { color: #a8d5c2; font-size: 11px; min-width: 0; margin-left: 8px; }
+.fskey { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
 .del { border: 0; background: transparent; color: var(--muted); width: 30px; height: 30px; border-radius: 9px; font-size: 12px; }
 .del.arm { background: var(--bad); color: #fff; width: auto; padding: 0 10px; }
 .tag { font: 500 10px/1 var(--f-mono); text-transform: uppercase; letter-spacing: .05em; padding: 3px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); margin-right: 5px; }
@@ -470,6 +474,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     <div class="row"><button class="btn primary" id="logBtn">Log it</button><button class="btn" id="clearBtn">Clear</button></div>
     <div class="status" id="logStatus" aria-live="polite"></div>
     <ul class="entries" id="entries" aria-label="Today's entries"></ul>
+    <p class="fskey" id="fsKey" hidden>Dot and number: food score out of 100, from protein, fibre, fruit and veg and how whole the food is. Green 75+, amber 50 to 74, red under 50.</p>
   </section>
 
   <section class="card panel" id="lunchCard" aria-label="Lunch today">
@@ -625,7 +630,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (unchanged) { $('#banner').hidden = true; footer(); } else render();
   }
   function footer() {
-    $('#foot').textContent = 'v3.6 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
+    $('#foot').textContent = 'v3.7 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
   }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
@@ -669,6 +674,23 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   }
   const complete = (f) => !!f && f.entries > 0 && (f.done || f.calories >= FULL_DAY_KCAL);
   const light = (s) => (s >= 75 ? 'var(--dg)' : s >= 50 ? 'var(--da)' : 'var(--dr)');
+  // v3.7: food score for one logged item, 0 to 100. Protein share of calories 35, fibre for the calories 20,
+  // fruit and veg 15, how whole the food is (quality 1 to 5) 30. Anything not recorded is left out and the rest scaled to 100.
+  // Tiny items (under 30 kcal) are scored on quality and fruit and veg only. Alcohol always scores 10.
+  function itemScore(e) {
+    if (!e) return null;
+    if (e.source === 'drink' || e.units > 0) return 10;
+    const c = +e.calories || 0, p = [];
+    if (c >= 30) {
+      p.push([35, Math.min((+e.protein || 0) * 4 / c / 0.35, 1)]);
+      if (e.fibre != null) p.push([20, Math.min(e.fibre / (c / 100 * 1.3), 1)]);
+    }
+    if (e.fv != null) p.push([15, Math.min(e.fv / 2, 1)]);
+    if (e.quality != null) p.push([30, (Math.min(5, Math.max(1, e.quality)) - 1) / 4]);
+    if (e.quality == null && p.length < 3) return null;
+    return Math.round(100 * p.reduce((a, [w, v]) => a + w * v, 0) / p.reduce((a, [w]) => a + w, 0));
+  }
+  const scoreTag = (e) => { const s = itemScore(e); return s == null ? '<span class="fs" title="Not enough detail to score">-</span>' : `<span class="fs" title="Food score ${s} out of 100"><i style="background:${light(s)}"></i>${s}</span>`; };
   const ringW = (u) => (u >= 8 ? 5 : u >= 4 ? 3 : u > 0 ? 1.5 : 0);
   const unitsOf = (f) => (f && f.units) || 0;
   const u1 = (v) => String(Math.round(v * 10) / 10);
@@ -712,7 +734,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     $('#dPrev').disabled = ago >= BACK_DAYS; $('#dNext').disabled = !past;
     const list = past ? (D.recentEntries && D.recentEntries[t.date]) || [] : [];
     $('#daylist').hidden = !list.length;
-    $('#daylist').innerHTML = list.map(([name, kcal, pro]) => `<div><span>${esc(name)}</span><span class="mono">${n0(kcal)} kcal · ${n0(pro)} g</span></div>`).join('');
+    $('#daylist').innerHTML = list.map(([name, kcal, pro, fibre, fv, quality, units, source]) => `<div><span>${esc(name)}</span><span class="mono">${n0(kcal)} kcal · ${n0(pro)} g${quality === undefined ? '' : scoreTag({ calories: kcal, protein: pro, fibre, fv, quality, units, source })}</span></div>`).join('');
     $('#sring').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Score ${s ?? 0} out of 100${u ? ', ' + u1(u) + ' units of alcohol' : ''}">` +
       (u ? `<circle cx="100" cy="100" r="93" fill="none" stroke="#ff3d63" stroke-width="${ringW(u) * 2}"/>` : '') + arcs +
       (u ? `<g aria-hidden="true"><circle cx="165.8" cy="34.2" r="11" fill="#0e3b2c" stroke="#ff3d63" stroke-width="1.5"/><text x="165.8" y="37.2" text-anchor="middle" style="font:700 ${u >= 10 ? 7 : 8.5}px var(--f-mono);fill:#ff3d63">${u1(u)}</text></g>` : '') +
@@ -942,7 +964,8 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 
     // entries
     const src = { photo: 'Photo', 'photo+text': 'Photo+text', text: 'Text', default: 'Default', lunch: 'Lunch', drink: 'Drink', dinner: 'Dinner' };
-    $('#entries').innerHTML = (D.todayEntries || []).map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div><button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button></li>`).join('') || '<li style="display:block;color:var(--muted);font-size:13px">Nothing logged yet today.</li>';
+    $('#entries').innerHTML = (D.todayEntries || []).map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div>${scoreTag(e)}<button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button></li>`).join('') || '<li style="display:block;color:var(--muted);font-size:13px">Nothing logged yet today.</li>';
+    $('#fsKey').hidden = !(D.todayEntries || []).length;
 
     later(() => { renderRecipes(); renderMonth(); renderStrength(); renderRecent(); renderLong(); });
     drawn = true; footer();
@@ -1416,9 +1439,9 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
       food.push({ date: d, calories: c, protein: p, carbs: Math.round(c * 0.42 / 4), fat: Math.round(c * 0.3 / 9), entries: 4, fibre: Math.round(14 + r() * 20), fv: Math.round(1 + r() * 4), quality: +(0.4 + r() * 0.6).toFixed(2), units: u, drinks: {}, done: k2 > 0, lunch: '' });
     }
     const entries = [
-      { id: 'd1', time: '07:12', source: 'default', description: 'Morning smoothie', calories: 718, protein: 73, carbs: 61, fat: 21, note: 'Whey, creatine, oats, banana, yoghurt, berries, flax' },
-      { id: 'd2', time: '13:05', source: 'photo+text', description: 'Chicken and rice bowl', calories: 640, protein: 52, carbs: 78, fat: 11, note: '100g rice, 200g chicken' },
-      { id: 'd3', time: '16:40', source: 'text', description: 'Flat white and banana', calories: 208, protein: 12, carbs: 34, fat: 5, note: '' }
+      { id: 'd1', time: '07:12', source: 'default', description: 'Morning smoothie', calories: 718, protein: 73, carbs: 61, fat: 21, note: 'Whey, creatine, oats, banana, yoghurt, berries, flax', fibre: 11, fv: 2, quality: 5 },
+      { id: 'd2', time: '13:05', source: 'photo+text', description: 'Chicken and rice bowl', calories: 640, protein: 52, carbs: 78, fat: 11, note: '100g rice, 200g chicken', fibre: 3, fv: 1, quality: 4 },
+      { id: 'd3', time: '16:40', source: 'text', description: 'Flat white and banana', calories: 208, protein: 12, carbs: 34, fat: 5, note: '', fibre: 3, fv: 1, quality: 3 }
     ];
     const tf = food.find((f) => f.date === today);
     Object.assign(tf, entries.reduce((a, e) => ({ calories: a.calories + e.calories, protein: a.protein + e.protein, carbs: a.carbs + e.carbs, fat: a.fat + e.fat }), { calories: 0, protein: 0, carbs: 0, fat: 0 }));
