@@ -251,6 +251,8 @@ details.settings summary { cursor: pointer; font-weight: 600; }
 .lunch b { display: block; font-weight: 600; }
 .lunch span.s { font-size: 12px; color: var(--muted); }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 2px; text-align: center; }
+.cal > div { position: relative; }
+.cal .cu { position: absolute; top: -3px; right: 0; font: 700 8px/1 var(--f-mono); color: var(--dr); pointer-events: none; }
 .key3 { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: var(--muted); }
 .key3 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
 .monthnav { display: flex; align-items: center; gap: 6px; }
@@ -623,7 +625,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (unchanged) { $('#banner').hidden = true; footer(); } else render();
   }
   function footer() {
-    $('#foot').textContent = 'v3.5 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
+    $('#foot').textContent = 'v3.6 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
   }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
@@ -713,6 +715,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     $('#daylist').innerHTML = list.map(([name, kcal, pro]) => `<div><span>${esc(name)}</span><span class="mono">${n0(kcal)} kcal · ${n0(pro)} g</span></div>`).join('');
     $('#sring').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Score ${s ?? 0} out of 100${u ? ', ' + u1(u) + ' units of alcohol' : ''}">` +
       (u ? `<circle cx="100" cy="100" r="93" fill="none" stroke="#ff3d63" stroke-width="${ringW(u) * 2}"/>` : '') + arcs +
+      (u ? `<g aria-hidden="true"><circle cx="165.8" cy="34.2" r="11" fill="#0e3b2c" stroke="#ff3d63" stroke-width="1.5"/><text x="165.8" y="37.2" text-anchor="middle" style="font:700 ${u >= 10 ? 7 : 8.5}px var(--f-mono);fill:#ff3d63">${u1(u)}</text></g>` : '') +
       `<text class="big" x="100" y="112" text-anchor="middle">${s ?? 0}</text><text class="sm" x="100" y="134" text-anchor="middle">${u ? u1(u) + (u === 1 ? ' unit' : ' units') : done && s != null ? verdict : 'out of 100'}</text></svg>`;
     const q = p[2][1], word = q == null ? '-' : q >= 0.8 ? 'Great' : q >= 0.55 ? 'Good' : q >= 0.3 ? 'Fair' : 'Low';
     const tile = (tag, i, name, val, sub, extra = '') => `<${tag} class="tile"${extra}><span class="h" style="color:${COL[i]}">● ${name}</span><b class="num">${val}</b><span class="s">${sub}</span></${tag}>`;
@@ -770,7 +773,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     $('#monthH').textContent = base.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     $('#mNext').disabled = monthOff >= 0; $('#mPrev').disabled = monthOff <= -12;
     let h = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x) => `<div class="lab">${x}</div>`).join('') + '<div></div>'.repeat((base.getDay() + 6) % 7);
-    for (let d = first; d <= last; d = addDays(d, 1)) h += `<div>${dot(d, d <= D.today ? by[d] : null, T, +d.slice(8), d === D.today)}</div>`;
+    for (let d = first; d <= last; d = addDays(d, 1)) { const f = d <= D.today ? by[d] : null, u = unitsOf(f); h += `<div>${dot(d, f, T, +d.slice(8), d === D.today)}${u ? `<b class="cu" aria-hidden="true">${u1(u)}</b>` : ''}</div>`; }
     $('#cal').innerHTML = h;
     const host = $('#mweight');
     for (let i = charts.length - 1; i >= 0; i--) if (host.contains(charts[i].plot)) charts.splice(i, 1);
