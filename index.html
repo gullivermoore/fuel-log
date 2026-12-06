@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v3.7. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
+/* Fuel Log v3.8. Going back a day now moves the food log, lunch, dinner and drinks to that day too. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -137,6 +137,9 @@ textarea { width: 100%; min-height: 60px; border: 1px solid var(--line); border-
 .fs i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .daylist .fs { color: #a8d5c2; font-size: 11px; min-width: 0; margin-left: 8px; }
 .fskey { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
+.pastbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff4d6; color: #5a3d00; border: 1.5px solid #ffb627; border-radius: 14px; padding: 9px 12px; font-size: 13px; font-weight: 600; }
+.pastbar button { border: 0; background: #ffb627; color: #2a1c00; font-weight: 700; border-radius: 10px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+.pastbar[hidden] { display: none; }
 .del { border: 0; background: transparent; color: var(--muted); width: 30px; height: 30px; border-radius: 9px; font-size: 12px; }
 .del.arm { background: var(--bad); color: #fff; width: auto; padding: 0 10px; }
 .tag { font: 500 10px/1 var(--f-mono); text-transform: uppercase; letter-spacing: .05em; padding: 3px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink-2); margin-right: 5px; }
@@ -461,7 +464,8 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 
   <div class="colR">
   <section class="card log" id="logCard" aria-label="Log a meal">
-    <div class="head"><h3>Log a meal</h3><span class="eyebrow">Photo, text, or both</span></div>
+    <div class="pastbar" id="pastBar" hidden><span id="pastText"></span><button id="pastToday">Back to today</button></div>
+    <div class="head"><h3 id="logH">Log a meal</h3><span class="eyebrow">Photo, text, or both</span></div>
     <div class="row">
       <label class="btn accent" for="photo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -473,12 +477,12 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     <textarea id="note" placeholder="Optional details, e.g. 100g rice, 200g chicken breast, drizzle of olive oil"></textarea>
     <div class="row"><button class="btn primary" id="logBtn">Log it</button><button class="btn" id="clearBtn">Clear</button></div>
     <div class="status" id="logStatus" aria-live="polite"></div>
-    <ul class="entries" id="entries" aria-label="Today's entries"></ul>
+    <ul class="entries" id="entries" aria-label="Entries for the day"></ul>
     <p class="fskey" id="fsKey" hidden>Dot and number: food score out of 100, from protein, fibre, fruit and veg and how whole the food is. Green 75+, amber 50 to 74, red under 50.</p>
   </section>
 
   <section class="card panel" id="lunchCard" aria-label="Lunch today">
-    <div class="head"><h3>Lunch today</h3><span class="eyebrow">Tick what you had</span></div>
+    <div class="head"><h3 id="lunchH">Lunch today</h3><span class="eyebrow">Tick what you had</span></div>
     <div id="lunch" style="display:grid;gap:8px"></div>
     <div class="status" id="actStatus" aria-live="polite"></div>
   </section>
@@ -495,7 +499,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   </section>
 
   <section class="card panel" id="drinkCard" aria-label="Drinks">
-    <div class="head"><h3>Drinks</h3><span class="eyebrow">This week</span></div>
+    <div class="head"><h3 id="drinkH">Drinks</h3><span class="eyebrow">This week</span></div>
     <div id="drinks" style="display:grid;gap:10px"></div>
     <div class="drinktext">
       <textarea id="drinkNote" aria-label="Type what you drank" placeholder="Or type it, e.g. 4 pints and 2 vodka Diet Cokes last night"></textarea>
@@ -630,10 +634,12 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (unchanged) { $('#banner').hidden = true; footer(); } else render();
   }
   function footer() {
-    $('#foot').textContent = 'v3.7 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
+    $('#foot').textContent = 'v3.8 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
   }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
+    // An older back end ignores the date and would add to today instead
+    if (body.date && body.date !== DATA.today && (DATA.version || 0) < 3.8) throw new Error('Adding to past days switches on once the new back end (v3.8) is deployed.');
     body = Object.assign({ feed: 1 }, body);
     const r = await fetch(store.get('api') + '?key=' + encodeURIComponent(store.get('key')) + '&type=' + type, { method: 'POST', body: JSON.stringify(body) });
     const j = await r.json();
@@ -716,7 +722,17 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (viewDate >= DATA.today) viewDate = '';
     renderToday(DATA, DATA.targets, dayData(viewDate || DATA.today));
   }
-  function showDay(date) { viewDate = date >= DATA.today ? '' : date; renderDay(); }
+  // v3.8: the day being viewed is also the day being edited
+  const selDate = () => (viewDate && viewDate < DATA.today ? viewDate : DATA.today);
+  const dayWord = (d) => { const ago = Math.round((parse(DATA.today) - parse(d)) / DAY); return ago === 0 ? 'today' : ago === 1 ? 'yesterday' : parse(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
+  // Full entries (with ids) for a day; older saved feeds only had a short list for past days
+  function entriesFor(d) {
+    const D = DATA;
+    if (d === D.today) return D.todayEntries || [];
+    if (D.dayEntries) return D.dayEntries[d] || [];
+    return ((D.recentEntries && D.recentEntries[d]) || []).map(([description, calories, protein, fibre, fv, quality, units, source]) => ({ description, calories, protein, fibre, fv, quality, units, source, time: '', note: '' }));
+  }
+  function showDay(date) { viewDate = date >= DATA.today ? '' : date; renderSel(); }
   function renderToday(D, T, t) {
     const past = t.date !== D.today, done = past, u = unitsOf(t), s = score(t, T, done), p = parts(t, T, done);
     const COL = ['#3ee0ff', '#ffb627', '#4dff91'], C = 2 * Math.PI * 76, gap = 14;
@@ -732,9 +748,9 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     $('#scoreLab').textContent = D.stale && !past ? 'Today · updating' : !past ? "Today's score so far" :
       (ago === 1 ? 'Yesterday' : parse(t.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })) + (!t.entries ? ' · nothing logged' : complete(t) ? '' : ' · partly logged');
     $('#dPrev').disabled = ago >= BACK_DAYS; $('#dNext').disabled = !past;
-    const list = past ? (D.recentEntries && D.recentEntries[t.date]) || [] : [];
+    const list = past ? entriesFor(t.date) : [];
     $('#daylist').hidden = !list.length;
-    $('#daylist').innerHTML = list.map(([name, kcal, pro, fibre, fv, quality, units, source]) => `<div><span>${esc(name)}</span><span class="mono">${n0(kcal)} kcal · ${n0(pro)} g${quality === undefined ? '' : scoreTag({ calories: kcal, protein: pro, fibre, fv, quality, units, source })}</span></div>`).join('');
+    $('#daylist').innerHTML = list.map((e) => `<div><span>${esc(e.description)}</span><span class="mono">${n0(e.calories)} kcal · ${n0(e.protein)} g${scoreTag(e)}</span></div>`).join('');
     $('#sring').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Score ${s ?? 0} out of 100${u ? ', ' + u1(u) + ' units of alcohol' : ''}">` +
       (u ? `<circle cx="100" cy="100" r="93" fill="none" stroke="#ff3d63" stroke-width="${ringW(u) * 2}"/>` : '') + arcs +
       (u ? `<g aria-hidden="true"><circle cx="165.8" cy="34.2" r="11" fill="#0e3b2c" stroke="#ff3d63" stroke-width="1.5"/><text x="165.8" y="37.2" text-anchor="middle" style="font:700 ${u >= 10 ? 7 : 8.5}px var(--f-mono);fill:#ff3d63">${u1(u)}</text></g>` : '') +
@@ -764,18 +780,20 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
       st(now == null ? '-' : now.toFixed(1) + ' kg', now == null ? 'no weigh-ins this week' : before == null ? '7-day avg weight' : sign(now - before, (x) => x.toFixed(1)) + ' kg on last week');
   }
 
-  function renderDrinks(D, by) {
-    const today = D.today, start = weekStart(today), t = by[today] || {};
+  function renderDrinks(D, by, day) {
+    const today = D.today, start = weekStart(day), end = addDays(start, 6) < today ? addDays(start, 6) : today, t = by[day] || {};
+    $('#drinkH').textContent = day === today ? 'Drinks' : 'Drinks, ' + dayWord(day);
     let week = 0, free = 0;
-    for (let d = start; d <= today; d = addDays(d, 1)) { const u = unitsOf(by[d]); week += u; if (!u && by[d]) free++; }
+    for (let d = start; d <= end; d = addDays(d, 1)) { const u = unitsOf(by[d]); week += u; if (!u && by[d]) free++; }
     const off = (D.version || 0) < 3 ? ' disabled' : '';
     $('#drinks').innerHTML = `<div class="units num">${u1(week)}<small>of ${WEEK_UNITS} units</small></div><div class="meter" role="img" aria-label="${u1(week)} of ${WEEK_UNITS} units"><i style="width:${Math.min(week / WEEK_UNITS, 1) * 100}%"></i></div>` +
       DRINKS.map(([id, name, sub]) => { const n = (t.drinks && t.drinks[id]) || 0; return `<div class="drow"><div class="nm">${name}<span>${sub}</span></div><button data-drink="${id}" data-n="-1" aria-label="Remove one ${name}"${n && !off ? '' : ' disabled'}>−</button><b>${n}</b><button data-drink="${id}" data-n="1" aria-label="Add one ${name}"${off}>+</button></div>`; }).join('') +
-      `<div class="sub" style="font-size:12px;color:var(--muted)">Drink-free days this week: ${free}</div>`;
+      `<div class="sub" style="font-size:12px;color:var(--muted)">${day === today ? '' : 'The + and − buttons change ' + dayWord(day) + '. '}Drink-free days ${day === today || end === today ? 'this week' : 'that week'}: ${free}</div>`;
   }
 
   function renderLunch(D, t) {
     const off = (D.version || 0) < 3;
+    $('#lunchH').textContent = t.date === D.today ? 'Lunch today' : 'Lunch, ' + dayWord(t.date);
     $('#lunch').innerHTML = RECIPES.filter((r) => r.id !== 'smoothie').map((r) => { const on = t.lunch === r.id; return `<button class="lunch" data-lunch="${r.id}" aria-pressed="${on}"${off ? ' disabled' : ''}><span class="tick">${on ? '✓' : ''}</span><span><b>${r.name}</b><span class="s">${r.kcal} kcal · ${r.protein} g protein · ${r.fibre} g fibre</span></span></button>`; }).join('') +
       `<div style="font-size:12px;color:var(--muted)">${off ? 'These buttons switch on once the new Code.gs is deployed.' : 'Had something else? Leave both unticked and log it below.'}</div>`;
   }
@@ -812,7 +830,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   async function act(type, body) {
     const s = $('#actStatus'); s.textContent = '';
     document.querySelectorAll('[data-drink], [data-lunch]').forEach((b) => (b.disabled = true));
-    try { await post(type, body); await reload(); }
+    try { await post(type, Object.assign({ date: selDate() }, body)); await reload(); }
     catch (e) { render(); s.textContent = e.message; alert(e.message); }
   }
   $('#drinks').addEventListener('click', (ev) => { const b = ev.target.closest('[data-drink]'); if (b) act('drink', { drink: b.dataset.drink, n: +b.dataset.n }); });
@@ -823,10 +841,11 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (!text) { out.textContent = 'Type what you had first.'; return; }
     if (!DEMO && (DATA.version || 0) < 3) { out.textContent = 'This switches on once the new Code.gs is deployed.'; return; }
     b.disabled = true; out.textContent = 'Asking Claude...';
-    try { const r = await post('drinktext', { text }); out.textContent = r.message; $('#drinkNote').value = ''; await reload(); }
+    try { const r = await post('drinktext', { text, date: selDate() }); out.textContent = r.message; $('#drinkNote').value = ''; await reload(); }
     catch (e) { out.textContent = e.message; }
     b.disabled = false;
   });
+  $('#pastToday').addEventListener('click', () => { showDay(DATA.today); $('#today').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
   $('#dPrev').addEventListener('click', () => showDay(addDays(viewDate || DATA.today, -1)));
   $('#dNext').addEventListener('click', () => showDay(addDays(viewDate || DATA.today, 1)));
   $('#week').addEventListener('click', (ev) => { const d = ev.target.closest('[data-day]'); if (d) { showDay(d.dataset.day); $('#today').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
@@ -839,13 +858,15 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   try { dinner = JSON.parse(store.get('dinner') || 'null'); } catch (e) { dinner = null; }
   const saveDinner = () => store.set('dinner', dinner ? JSON.stringify(dinner) : '');
   function renderDinner(D, T, t) {
-    if (dinner && dinner.date !== D.today) { dinner = null; saveDinner(); }
+    // A plan belongs to one day: it shows only on that day, and one from an earlier day is dropped once you move off it
+    if (dinner && dinner.date < D.today && dinner.date !== t.date) { dinner = null; saveDinner(); }
+    const plan = dinner && dinner.date === t.date ? dinner : null, past = t.date !== D.today;
     const left = (k) => T[k] - (t[k] || 0), chip = (v, u, l) => `<span><b>${n0(Math.abs(v))}</b>${u} ${l}${v < 0 ? ' over' : ''}</span>`;
-    $('#dinnerLeft').innerHTML = '<span class="lab">Left today</span>' + chip(left('calories'), '', 'kcal') + chip(left('protein'), ' g', 'protein') +
+    $('#dinnerLeft').innerHTML = '<span class="lab">' + (past ? 'Left ' + dayWord(t.date) : 'Left today') + '</span>' + chip(left('calories'), '', 'kcal') + chip(left('protein'), ' g', 'protein') +
       chip(left('carbs'), ' g', 'carbs') + chip(left('fat'), ' g', 'fat') + (t.fibre != null ? chip((T.fibre || 30) - t.fibre, ' g', 'fibre') : '');
     const host = $('#dinnerPlan');
-    $('#dinnerAsk').hidden = !!dinner;
-    if (!dinner) { host.innerHTML = ''; return; }
+    $('#dinnerAsk').hidden = !!plan;
+    if (!plan) { host.innerHTML = ''; return; }
     const oldReply = $('#dinnerReply'), keep = oldReply ? oldReply.value : '', hadFocus = oldReply && document.activeElement === oldReply;
     const p = dinner.plan, A = dinner.after, TT = dinner.targets || T;
     const bar = (name, k, unit) => {
@@ -856,7 +877,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     host.innerHTML = `<div class="dplan">
       <div><h4>${esc(p.title)}</h4><div class="sum">${n0(p.totals.calories)} kcal · ${n0(p.totals.protein)} g protein · ${n0(p.totals.carbs)} g carbs · ${n0(p.totals.fat)} g fat · ${n0(p.totals.fibre)} g fibre</div></div>
       <div class="ditems">${p.items.map((it) => { const st = itemState(it); return `<div class="ditem"><div class="g num">${n0(it.grams)}<small>g</small><b class="st ${st[1]}">${st[0]}</b></div><div class="f">${esc(it.food)}${it.extra ? '<span class="tag">extra</span>' : ''}<span class="w"><b>${st[0] === 'As sold' ? 'As sold' : st[0] + ' weight'}${it.how && it.how.toLowerCase() !== st[0].toLowerCase() ? ', ' + esc(it.how) : ''}.</b> ${esc(it.weigh || '')}</span></div><div class="k">${n0(it.calories)} kcal<span>${u1(it.protein)} g P</span></div></div>`; }).join('')}</div>
-      <div class="dafter"><span class="eyebrow">Today after dinner</span>${bar('Calories', 'calories', '')}${bar('Protein', 'protein', ' g')}${bar('Carbs', 'carbs', ' g')}${bar('Fat', 'fat', ' g')}${bar('Fibre', 'fibre', ' g')}</div>
+      <div class="dafter"><span class="eyebrow">${past ? esc(dayWord(t.date).replace(/^./, (c) => c.toUpperCase())) : 'Today'} after dinner</span>${bar('Calories', 'calories', '')}${bar('Protein', 'protein', ' g')}${bar('Carbs', 'carbs', ' g')}${bar('Fat', 'fat', ' g')}${bar('Fibre', 'fibre', ' g')}</div>
       ${p.tip ? `<div class="dtip">${esc(p.tip)}</div>` : ''}
       <div class="dchat">${(dinner.chat || []).map((m) => `<div class="msg ${m.me ? 'me' : 'ai'}">${esc(m.text)}</div>`).join('')}</div>
       ${dinner.logged ? '' : `<div class="dreply"><textarea id="dinnerReply" aria-label="Reply to the plan" placeholder="Reply, e.g. I don't have broccoli, or swap the pasta for rice"></textarea>
@@ -880,8 +901,8 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (!text) { out.textContent = 'Type what you are having first, e.g. chicken and rice.'; return; }
     b.disabled = true; out.textContent = 'Working out your portions...';
     try {
-      const r = await post('dinner', { text, feed: 0 });
-      dinner = { date: r.date || DATA.today, request: text, plan: r.plan, after: r.after, targets: r.targets, logged: false,
+      const day = selDate(), r = await post('dinner', { text, feed: 0, date: day });
+      dinner = { date: r.date || day, request: text, plan: r.plan, after: r.after, targets: r.targets, logged: false,
         turns: [{ text, plan: r.plan }], chat: [{ me: true, text }, { text: r.plan.reply || 'Here is your plan.' }] };
       $('#dinnerNote').value = '';
       saveDinner(); out.textContent = ''; render();
@@ -897,7 +918,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     stopMic(); b.disabled = true; f.disabled = true; out.textContent = 'Updating the plan...';
     try {
       const turns = (dinner.turns || [{ text: dinner.request, plan: dinner.plan }]).slice(-6);
-      const r = await post('dinner', { text, turns, feed: 0 });
+      const r = await post('dinner', { text, turns, feed: 0, date: dinner.date });
       dinner.plan = r.plan; dinner.after = r.after; dinner.targets = r.targets; f.value = '';
       dinner.turns = turns.concat([{ text, plan: r.plan }]).slice(-6);
       dinner.chat = (dinner.chat || []).concat([{ me: true, text }, { text: r.plan.reply || 'Plan updated.' }]).slice(-12);
@@ -941,7 +962,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     const b = ev.target.closest('#dinnerLog'); if (!b || !dinner || dinner.logged) return;
     b.disabled = true; $('#dinnerStatus').textContent = 'Logging...';
     try {
-      stopMic(); const r = await post('dinnerlog', { plan: dinner.plan });
+      stopMic(); const r = await post('dinnerlog', { plan: dinner.plan, date: dinner.date });
       dinner.logged = true; saveDinner(); $('#dinnerStatus').textContent = r.message; await reload(); render();
     } catch (e) { b.disabled = false; $('#dinnerStatus').textContent = deployMsg(e); }
   });
@@ -958,17 +979,27 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     if (DEMO && $('#banner').hidden) showBanner('<b>Example data.</b> These numbers are made up so you can see the layout. Add your Apps Script URL and key under Connection to load your own.');
     if (!DEMO) $('#banner').hidden = true;
 
-    const foodBy = Object.fromEntries(D.food.map((f) => [f.date, f]));
-    const t = Object.assign({ date: today, calories: 0, protein: 0, carbs: 0, fat: 0, entries: 0 }, foodBy[today]);
-    renderDay(); renderWeek(D, T, foodBy); renderDrinks(D, foodBy); renderLunch(D, t); renderDinner(D, T, t);
-
-    // entries
-    const src = { photo: 'Photo', 'photo+text': 'Photo+text', text: 'Text', default: 'Default', lunch: 'Lunch', drink: 'Drink', dinner: 'Dinner' };
-    $('#entries').innerHTML = (D.todayEntries || []).map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div>${scoreTag(e)}<button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button></li>`).join('') || '<li style="display:block;color:var(--muted);font-size:13px">Nothing logged yet today.</li>';
-    $('#fsKey').hidden = !(D.todayEntries || []).length;
-
+    renderWeek(D, T, Object.fromEntries(D.food.map((f) => [f.date, f]))); renderSel();
     later(() => { renderRecipes(); renderMonth(); renderStrength(); renderRecent(); renderLong(); });
     drawn = true; footer();
+  }
+
+  // v3.8: everything that follows the day picked with ‹ › or the week dots: score, food log, lunch, dinner, drinks
+  function renderSel() {
+    const D = DATA, T = D.targets, day = selDate(), past = day !== D.today;
+    const foodBy = Object.fromEntries(D.food.map((f) => [f.date, f]));
+    const t = Object.assign({ date: day, calories: 0, protein: 0, carbs: 0, fat: 0, entries: 0 }, foodBy[day]);
+    renderDay(); renderDrinks(D, foodBy, day); renderLunch(D, t); renderDinner(D, T, t);
+    const long = parse(day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#pastBar').hidden = !past;
+    $('#pastText').textContent = !past ? '' : DEMO || (D.version || 0) >= 3.8 ? 'Editing ' + long + '. Anything you add goes to that day.' : 'Viewing ' + long + '. Adding to past days switches on once the new back end is deployed.';
+    $('#logH').textContent = past ? 'Log a meal for ' + dayWord(day) : 'Log a meal';
+    $('#logBtn').textContent = past ? 'Log it to ' + dayWord(day) : 'Log it';
+    const src = { photo: 'Photo', 'photo+text': 'Photo+text', text: 'Text', default: 'Default', lunch: 'Lunch', drink: 'Drink', dinner: 'Dinner' };
+    const list = entriesFor(day);
+    $('#entries').innerHTML = list.map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div>${scoreTag(e)}${e.id ? `<button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button>` : '<span></span>'}</li>`).join('') ||
+      `<li style="display:block;color:var(--muted);font-size:13px">Nothing logged ${past ? 'for ' + esc(dayWord(day)) : 'yet today'}.</li>`;
+    $('#fsKey').hidden = !list.length;
   }
 
   // ---------- series helpers ----------
@@ -1380,7 +1411,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     const note = $('#note').value.trim();
     if (!photoB64 && !note) { $('#logStatus').textContent = 'Add a photo, some text, or both.'; return; }
     const btn = $('#logBtn'); btn.disabled = true; $('#logStatus').textContent = 'Asking Claude...';
-    try { const r = await post('food', { image: photoB64, note }); $('#logStatus').textContent = r.message; clearLog(); await reload(); }
+    try { const r = await post('food', { image: photoB64, note, date: selDate() }); $('#logStatus').textContent = r.message; clearLog(); await reload(); }
     catch (e) { $('#logStatus').textContent = e.message; }
     btn.disabled = false;
   });
@@ -1449,7 +1480,12 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     return (window.__demo = { ok: true, version: 3, generated: new Date().toISOString(), today, mode: 'home', targets: { calories: 2355, protein: 180, carbs: 240, fat: 75, fibre: 30 }, food, todayEntries: entries, health, activity, lifts, sessions });
   }
   function demoPost(type, body) {
-    const D = DATA, tf = D.food.find((f) => f.date === D.today);
+    const D = DATA, day = body.date && body.date < D.today ? body.date : D.today;
+    let tf = D.food.find((f) => f.date === day);
+    if (!tf) { tf = { date: day, calories: 0, protein: 0, carbs: 0, fat: 0, entries: 0, fibre: 0, fv: 0, units: 0, drinks: {}, lunch: '', done: false }; D.food.push(tf); D.food.sort((a, b) => (a.date < b.date ? -1 : 1)); }
+    tf.drinks = tf.drinks || {}; tf.units = tf.units || 0;
+    D.dayEntries = D.dayEntries || {};
+    const list = day === D.today ? D.todayEntries : (D.dayEntries[day] = D.dayEntries[day] || []);
     if (type === 'done') { tf.done = body.done; return { ok: true }; }
     if (type === 'drink') { const d = DRINKS.find((x) => x[0] === body.drink), n = (tf.drinks[d[0]] || 0) + body.n; if (n < 0) return { ok: true }; tf.drinks[d[0]] = n; tf.units = Math.max(0, +(tf.units + body.n * d[3]).toFixed(1)); tf.calories += body.n * d[4]; return { ok: true }; }
     if (type === 'lunch') { const move = (id, k) => { const x = RECIPES.find((q) => q.id === id); if (x) { tf.calories += k * x.kcal; tf.protein += k * x.protein; tf.fibre += k * x.fibre; tf.fv += k * 2; } }; move(tf.lunch, -1); tf.lunch = body.which; move(tf.lunch, 1); return { ok: true }; }
@@ -1463,19 +1499,23 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
         { food: 'Steam veg bag', grams: 160, state: 'as sold', how: 'whole bag', weigh: 'Use the whole bag, microwave as the pack says.', calories: 64, protein: 3, carbs: 8, fat: 1, fibre: 5, extra: true }].slice(0, noVeg ? 2 : 3);
       const totals = ['calories', 'protein', 'carbs', 'fat', 'fibre'].reduce((a, k) => ((a[k] = items.reduce((x, it) => x + it[k], 0)), a), {});
       const after = ['calories', 'protein', 'carbs', 'fat', 'fibre'].reduce((a, k) => ((a[k] = (tf[k] || 0) + totals[k]), a), {});
-      return { ok: true, date: D.today, plan: { title: 'Example: chicken and rice', reply: (body.turns || []).length ? 'Example only: took the veg out and kept the rest.' : 'Example only: here is a plan for chicken and rice.', items, totals, fv: noVeg ? 0 : 2, quality: 4, tip: 'Example only. Connect your Sheet and Claude plans the dinner you typed.' }, after, targets: T };
+      return { ok: true, date: day, plan: { title: 'Example: chicken and rice', reply: (body.turns || []).length ? 'Example only: took the veg out and kept the rest.' : 'Example only: here is a plan for chicken and rice.', items, totals, fv: noVeg ? 0 : 2, quality: 4, tip: 'Example only. Connect your Sheet and Claude plans the dinner you typed.' }, after, targets: T };
     }
     if (type === 'dinnerlog') {
       const p = body.plan, e = { id: 'x' + Date.now(), time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), source: 'dinner', description: p.title, calories: p.totals.calories, protein: p.totals.protein, carbs: p.totals.carbs, fat: p.totals.fat, note: '' };
-      D.todayEntries.push(e); ['calories', 'protein', 'carbs', 'fat', 'fibre'].forEach((k) => (tf[k] = (tf[k] || 0) + p.totals[k]));
-      return { ok: true, message: 'Example only: dinner added to today.' };
+      list.push(e); tf.entries++; ['calories', 'protein', 'carbs', 'fat', 'fibre'].forEach((k) => (tf[k] = (tf[k] || 0) + p.totals[k]));
+      return { ok: true, message: 'Example only: dinner added to ' + dayWord(day) + '.' };
     }
     if (type === 'mode') { D.mode = body.mode; return { ok: true }; }
-    if (type === 'delete') { const e = D.todayEntries.find((x) => x.id === body.id); D.todayEntries = D.todayEntries.filter((x) => x.id !== body.id); if (e) ['calories', 'protein', 'carbs', 'fat'].forEach((k) => (tf[k] -= e[k])); return { ok: true }; }
+    if (type === 'delete') {
+      const all = [D.todayEntries, ...Object.values(D.dayEntries)];
+      for (const arr of all) { const i = arr.findIndex((x) => x.id === body.id); if (i < 0) continue; const e = arr.splice(i, 1)[0], f = D.food.find((x) => x.date === (arr === D.todayEntries ? D.today : Object.keys(D.dayEntries).find((k) => D.dayEntries[k] === arr))); if (f) { f.entries--; ['calories', 'protein', 'carbs', 'fat'].forEach((k) => (f[k] -= e[k])); } }
+      return { ok: true };
+    }
     if (type === 'food') {
       const e = { id: 'x' + Date.now(), time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), source: body.image ? (body.note ? 'photo+text' : 'photo') : 'text', description: body.note ? body.note.slice(0, 28) : 'Photo meal', calories: 520, protein: 38, carbs: 55, fat: 16, note: body.note };
-      D.todayEntries.push(e); ['calories', 'protein', 'carbs', 'fat'].forEach((k) => (tf[k] += e[k]));
-      return { ok: true, message: 'Example only: logged ' + e.calories + ' kcal, ' + e.protein + ' g protein. Connect your Sheet for real estimates.' };
+      list.push(e); tf.entries++; ['calories', 'protein', 'carbs', 'fat'].forEach((k) => (tf[k] += e[k]));
+      return { ok: true, message: 'Example only: logged to ' + dayWord(day) + ': ' + e.calories + ' kcal, ' + e.protein + ' g protein. Connect your Sheet for real estimates.' };
     }
   }
 
