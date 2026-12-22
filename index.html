@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v3.9. Log a meal has Camera and Library buttons, for a photo plus notes (the shortcut now logs a photo with no text box). v3.8: going back a day moves the food log, lunch, dinner and drinks to that day too. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
+/* Fuel Log v4.1. Every tap (Home or Travel, lunch, drinks, delete, log a meal, log dinner) changes the screen at once and is saved to the Sheet in the background; see "instant taps" below. v3.9: Log a meal has Camera and Library buttons, for a photo plus notes (the shortcut now logs a photo with no text box). v3.8: going back a day moves the food log, lunch, dinner and drinks to that day too. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -420,6 +420,27 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 .vhint { font-size: 12px; color: var(--muted); }
 
 .check input { width: 20px; height: 20px; }
+
+/* v4.1: every button reacts the moment it is touched */
+button, .btn, label.btn { touch-action: manipulation; }
+.seg button, .lunch, .drow button, .del, .daynav button, .monthnav button, .tile { transition: transform .1s, background .15s, color .15s, border-color .15s; }
+.seg button:active, .daynav button:active, .monthnav button:active, .drow button:active:not(:disabled), .del:active { transform: scale(.9); }
+.lunch:active, .tile:active { transform: scale(.98); }
+.drow button:active:not(:disabled) { background: var(--dg); color: #04210f; }
+.lunch:active { border-color: var(--dg); }
+.entries li.pend .k { color: var(--muted); }
+.entries li.pend .d div + div, .entries li.failed .d div + div { white-space: normal; }
+.entries li.failed .d div + div { color: var(--bad); }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--dg); display: inline-block; vertical-align: middle; }
+.again { border: 0; border-radius: 9px; background: var(--surface-2); font-size: 12px; font-weight: 600; padding: 8px 10px; }
+.toast { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 41; max-width: 460px; margin: 0 auto; padding: 13px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 550; box-shadow: 0 8px 30px rgb(0 0 0 / .3); }
+.toast[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .spin { animation: spin .8s linear infinite; }
+  .pop { animation: pop .28s cubic-bezier(.2,1.6,.4,1); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pop { from { transform: scale(.6); } }
 </style>
 </head>
 <body>
@@ -565,6 +586,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   </details>
   <p class="foot" id="foot"></p>
 </main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 (() => {
@@ -593,7 +615,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 
   // ---------- data ----------
   // The last good feed is kept on the phone. On open it paints straight away, then the fresh feed replaces it.
-  let haveLive = false, lastLoad = 0, loadSeq = 0, haveFetched = false, drawn = false, posted = false, fetchSecs = 0, fullHistory = null;
+  let haveLive = false, lastLoad = 0, loadSeq = 0, haveFetched = false, drawn = false, fetchSecs = 0, fullHistory = null;
   // Ask for fresh data first thing, before any drawing
   let early = (() => { const a = store.get('api'), k = store.get('key'); if (!a || !k || store.get('demo') === '1') return null; const p = fetch(a + '?key=' + encodeURIComponent(k) + '&t=' + Date.now()).then((r) => r.json()); p.catch(() => {}); return p; })();
   function saveFeed(j) { try { store.set('feed', JSON.stringify(j)); } catch (e) {} }
@@ -603,7 +625,9 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
       if (!j || !j.ok) return null;
       const now = iso(new Date());
       // An older copy still shows history at once; today starts empty until the fresh data lands
-      return j.today === now ? j : Object.assign(j, { today: now, todayEntries: [], stale: true });
+      if (j.today === now) return j;
+      if (j.dayEntries) j.dayEntries[j.today] = j.todayEntries || [];
+      return Object.assign(j, { today: now, todayEntries: [], stale: true });
     } catch (e) { return null; }
   }
   async function load() {
@@ -613,8 +637,9 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     const seq = ++loadSeq; lastLoad = Date.now();
     if (!haveLive) {
       const saved = savedFeed();
-      if (saved) { DATA = saved; haveLive = true; render(); }
+      if (saved) { BASE = saved; DATA = project(); haveLive = true; render(); }
     }
+    pump();
     $('#foot').textContent = 'Updating...';
     try {
       const t0 = performance.now();
@@ -626,42 +651,223 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
       apply(j);
     } catch (e) {
       if (seq !== loadSeq) return;
+      haveFetched = true; early = null;
       if (haveLive) { $('#foot').textContent = 'Showing saved data'; showBanner('<b>Could not refresh.</b> ' + esc(e.message) + '. Showing the last saved data.'); return; }
       DEMO = true; DATA = demoData(); render();
       showBanner('<b>Could not reach your Sheet.</b> ' + esc(e.message) + '. Showing example data. Check the connection settings at the bottom.');
     }
   }
-  const fetchFeed = (api, key, extra = '') => fetch(api + '?key=' + encodeURIComponent(key) + extra + '&t=' + Date.now()).then((r) => r.json());
+  const fetchFeed = (api, key, extra = '', signal) => fetch(api + '?key=' + encodeURIComponent(key) + extra + '&t=' + Date.now(), { signal }).then((r) => r.json());
   const sameData = (a, b) => JSON.stringify(Object.assign({}, a, { generated: 0 })) === JSON.stringify(Object.assign({}, b, { generated: 0 }));
+  const heavy = (d) => JSON.stringify([d.today, d.targets, d.health, d.activity, d.lifts, d.sessions]);
+  // New data from the Sheet: anything tapped but not saved yet is put back on top, and only what changed is redrawn
   function apply(j) {
-    const unchanged = DATA && !DEMO && drawn && sameData(DATA, j);
-    DATA = j; haveLive = true; saveFeed(j);
-    if (unchanged) { $('#banner').hidden = true; footer(); } else render();
+    const old = DEMO || !drawn ? null : DATA;
+    BASE = j; haveLive = true; saveFeed(j); DATA = project();
+    if (!old || heavy(old) !== heavy(DATA)) { render(); pump(); return; }
+    $('#banner').hidden = true; footer();
+    if (!sameData(old, DATA)) paint();
+    pump();
   }
   function footer() {
-    $('#foot').textContent = 'v3.9 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
+    $('#foot').textContent = 'v4.1 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
   }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
     // An older back end ignores the date and would add to today instead
     if (body.date && body.date !== DATA.today && (DATA.version || 0) < 3.8) throw new Error('Adding to past days switches on once the new back end (v3.8) is deployed.');
-    body = Object.assign({ feed: 1 }, body);
     const r = await fetch(store.get('api') + '?key=' + encodeURIComponent(store.get('key')) + '&type=' + type, { method: 'POST', body: JSON.stringify(body) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'Something went wrong');
-    if (j.feed) { loadSeq++; lastLoad = Date.now(); apply(j.feed); posted = true; }   // the new data came back with the reply
     return j;
   }
 
+  // ---------- v4.1: instant taps ----------
+  // BASE is what the Sheet last said. DATA is what is on screen: BASE plus every tap that has not been saved yet.
+  // A tap is written to a list on the phone (so closing the app loses nothing), drawn at once, then sent in order.
+  // If the signal drops, the app first checks whether the save got through before sending it again, so nothing is logged twice.
+  let BASE = null, ops = [], pumping = false, pumpTimer = 0, savedUntil = 0, toastTimer = 0;
+  try { ops = JSON.parse(store.get('outbox') || '[]') || []; } catch (e) { ops = []; }
+  const ASKS_CLAUDE = { food: 1, drinktext: 1 }, REPEATABLE = { mode: 1, lunch: 1, delete: 1 };   // sending these twice does no harm
+  function saveOps() {
+    const put = (v) => { try { localStorage.setItem('fuel.outbox', JSON.stringify(v)); return true; } catch (e) { return false; } };
+    if (put(ops)) return;
+    put(ops.map((o) => (o.body.image ? Object.assign({}, o, { body: Object.assign({}, o.body, { image: '' }), lostPhoto: true }) : o)));   // phone storage full: keep all but the photo
+  }
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000); }
+  function syncLabel() {
+    const day = parse(DATA.today).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const live = ops.filter((o) => o.state !== 'failed'), stuck = live.some((o) => o.tries);
+    $('#dateLabel').textContent = day + (DEMO ? '' : stuck ? ' · waiting to save' : live.length ? ' · saving' : Date.now() < savedUntil ? ' · saved' : '');
+  }
+
+  // Same sums as buildFeed_ in Code.gs, for one day
+  function recount(D, day) {
+    const list = (day === D.today ? D.todayEntries : D.dayEntries[day]).filter((e) => e.pend !== 'ai' && e.pend !== 'failed');
+    const i = D.food.findIndex((f) => f.date === day), sum = (k, l = list) => l.reduce((a, e) => a + (+e[k] || 0), 0);
+    if (!list.length) { if (i >= 0) D.food.splice(i, 1); return; }
+    const meals = list.filter((e) => e.source !== 'drink'), known = meals.length > 0 && meals.every((e) => e.fibre != null);
+    const drinks = {}; list.forEach((e) => { if (e.source === 'drink') drinks[e.note] = (drinks[e.note] || 0) + 1; });
+    let qs = 0, qw = 0; meals.forEach((e) => { if (e.quality) { const w = Math.max(+e.calories || 0, 50); qs += w * (Math.min(5, Math.max(1, e.quality)) - 1) / 4; qw += w; } });
+    const lunch = meals.filter((e) => e.source === 'lunch').pop();
+    const f = { date: day, calories: Math.round(sum('calories')), protein: Math.round(sum('protein')), carbs: Math.round(sum('carbs')), fat: Math.round(sum('fat')), entries: list.length,
+      fibre: known ? Math.round(sum('fibre', meals)) : null, fv: known ? Math.round(sum('fv', meals) * 10) / 10 : null,
+      quality: qw ? Math.round(qs / qw * 100) / 100 : null, units: Math.round(sum('units') * 10) / 10, drinks, lunch: lunch ? String(lunch.note) : '', done: i >= 0 ? D.food[i].done : false };
+    if (i >= 0) D.food[i] = f; else { D.food.push(f); D.food.sort((a, b) => (a.date < b.date ? -1 : 1)); }
+  }
+  // The smoothie or travel shake that Home or Travel puts on today, taken from recent days when there is one
+  function defaultEntry(D, mode) {
+    const now = (D.todayEntries || []).find((e) => e.source === 'default');
+    const past = Object.keys(D.dayEntries || {}).sort().reverse().flatMap((d) => D.dayEntries[d]).filter((e) => e.source === 'default');
+    if (now && D.mode === mode) return now;
+    const seen = now && past.find((e) => e.description !== now.description);
+    return seen || (mode === 'travel' ? { description: 'Protein shake (travel)', calories: 271, protein: 54, carbs: 5, fat: 4, fibre: 1, fv: 0, quality: 4, note: '' }
+      : { description: 'Morning smoothie', calories: 627, protein: 67, carbs: 61, fat: 10, fibre: 11, fv: 2, quality: 5, note: '' });
+  }
+  function project() {
+    const live = ops.filter((o) => !(o.state === 'sent' && landed(o)));
+    if (!live.length) return BASE;
+    const D = Object.assign({}, BASE, { food: BASE.food.slice(), todayEntries: (BASE.todayEntries || []).slice(), dayEntries: Object.assign({}, BASE.dayEntries) });
+    live.forEach((o) => applyOp(D, o));
+    return D;
+  }
+  function applyOp(D, o) {
+    const b = o.body, day = o.type === 'mode' || !b.date || b.date > D.today ? D.today : b.date;
+    const get = (d) => (d === D.today ? D.todayEntries : D.dayEntries[d] || []);
+    const set = (d, l) => { if (d === D.today) D.todayEntries = l; else D.dayEntries[d] = l; recount(D, d); };
+    const add = (e) => set(day, get(day).concat([Object.assign({ id: 'p' + o.oid, oid: o.oid, time: o.time, units: 0, pend: 'save', sent: o.state === 'sent' }, e)]));
+    if (o.type === 'mode') {
+      const e = defaultEntry(D, b.mode); D.mode = b.mode;
+      D.todayEntries = get(day).filter((x) => x.source !== 'default');
+      add(Object.assign({}, e, { id: '', oid: o.oid, time: o.time, source: 'default' }));
+    } else if (o.type === 'lunch') {
+      const r = RECIPES.find((x) => x.id === b.which), rest = get(day).filter((x) => x.source !== 'lunch');
+      set(day, rest);
+      if (r) add({ id: '', source: 'lunch', description: r.name, note: r.id, calories: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat, fibre: r.fibre, fv: r.fv, quality: r.quality });
+    } else if (o.type === 'drink') {
+      const d = DRINKS.find((x) => x[0] === b.drink); if (!d) return;
+      if (b.n > 0) { add({ id: '', source: 'drink', description: d[1], note: d[0], calories: d[4], protein: d[5], carbs: d[6], fat: 0, fibre: null, fv: null, quality: null, units: d[3] }); return; }
+      const l = get(day).slice(), i = l.map((x) => x.source === 'drink' && x.note === d[0]).lastIndexOf(true);
+      if (i >= 0) { l.splice(i, 1); set(day, l); }
+    } else if (o.type === 'delete') {
+      [D.today, ...Object.keys(D.dayEntries)].forEach((d) => { const l = get(d); if (l.some((x) => x.id === b.id)) set(d, l.filter((x) => x.id !== b.id)); });
+    } else if (o.type === 'dinnerlog') {
+      const p = b.plan, t = p.totals;
+      add({ id: '', source: 'dinner', description: p.title, note: p.items.map((it) => it.grams + 'g ' + it.food).join(', '), calories: t.calories, protein: t.protein, carbs: t.carbs, fat: t.fat, fibre: t.fibre, fv: p.fv, quality: p.quality });
+    } else if (o.type === 'food' || o.type === 'drinktext') {
+      const text = o.type === 'food' ? b.note : b.text;
+      add({ source: o.type === 'drinktext' ? 'drink' : b.image || o.lostPhoto ? (text ? 'photo+text' : 'photo') : 'text', description: text || 'Photo meal', note: '', calories: 0, protein: 0, pend: o.state === 'failed' ? 'failed' : 'ai', err: o.err });
+    }
+  }
+
+  // Did a save get through even though its reply never arrived? Looks for a matching row that was not there before it was sent.
+  const allEntries = (D) => [].concat(D.todayEntries || [], ...Object.values(D.dayEntries || {}));
+  const countDrink = (D, b) => ((b.date === D.today || !b.date ? D.todayEntries : (D.dayEntries || {})[b.date]) || []).filter((e) => e.source === 'drink' && e.note === b.drink).length;
+  function landed(o) {
+    if (REPEATABLE[o.type] || !o.ids) return false;   // drawing these twice changes nothing
+    if (o.type === 'drink' && o.body.n < 0) return countDrink(BASE, o.body) < o.count;
+    const old = new Set(o.ids), b = o.body;
+    return allEntries(BASE).some((e) => !old.has(e.id) && (o.type === 'drink' ? e.source === 'drink' && e.note === b.drink : o.type === 'drinktext' ? e.source === 'drink'
+      : o.type === 'dinnerlog' ? e.source === 'dinner' && e.description === b.plan.title : /^(photo|text)/.test(e.source) && String(e.note || '').trim() === (/^[\s\-.,_]*$/.test(b.note) ? '' : b.note)));
+  }
+
+  // One tap: draw it now, save it later. Returns false if it could not be accepted.
+  function tap(type, body) {
+    if (DEMO) { const r = demoPost(type, body) || {}, m = { food: '#logStatus', drinktext: '#drinkStatus', dinnerlog: '#dinnerStatus' }[type]; if (m && r.message) $(m).textContent = r.message; paint(); return true; }
+    if (!BASE) return false;
+    if (body.date && body.date !== DATA.today && (DATA.version || 0) < 3.8) { toast('Adding to past days switches on once the new back end is deployed.'); return false; }
+    const waiting = (f) => ops.findIndex((o) => o.state === 'wait' && !o.ids && f(o));
+    let add = true, i;
+    if (type === 'mode' || type === 'lunch') { i = waiting((o) => o.type === type && o.body.date === body.date); if (i >= 0) ops.splice(i, 1); }   // only the last choice matters
+    if (type === 'drink') { i = waiting((o) => o.type === 'drink' && o.body.drink === body.drink && o.body.date === body.date && o.body.n === -body.n); if (i >= 0) { ops.splice(i, 1); add = false; } }   // + then − cancel out
+    if (type === 'delete') { i = ops.findIndex((o) => 'p' + o.oid === body.id && o.state !== 'sent'); if (i >= 0) { ops.splice(i, 1); add = false; } }   // not saved yet, so just drop it
+    if (add) ops.push({ oid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, body, state: 'wait', tries: 0, time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) });
+    saveOps(); DATA = project(); paint();
+    setTimeout(pump, 0);
+    return true;
+  }
+  function retryOp(oid) {
+    const o = ops.find((x) => x.oid === oid); if (!o) return;
+    Object.assign(o, { state: 'wait', tries: 0, err: '' }); saveOps(); DATA = project(); paint(); pump();
+  }
+  function drop(o) { ops = ops.filter((x) => x !== o); saveOps(); }
+  function again(ms) { clearTimeout(pumpTimer); pumpTimer = setTimeout(pump, ms); }
+
+  async function pump() {
+    if (pumping || DEMO || !BASE) return;
+    pumping = true; clearTimeout(pumpTimer);
+    try {
+      let o;
+      while (!DEMO && (o = ops.find((x) => x.state !== 'failed'))) {
+        if (o.type === 'food' && !haveFetched) { again(500); break; }   // know what is in the Sheet first, so a dropped reply can be checked
+        if (o.lostPhoto && !o.body.image) { o.state = 'failed'; o.err = 'The photo was lost. Delete this and log it again.'; o.lostPhoto = !o.body.note; saveOps(); DATA = project(); paint(); continue; }
+        if (o.state === 'sent' && !(await settle(o))) break;
+        if (!ops.includes(o)) continue;
+        await send(o);
+        if (o.state === 'sent' && ops.includes(o)) { o.tries++; saveOps(); syncLabel(); again(Math.min(60000, 1500 * Math.pow(2, o.tries))); break; }
+      }
+    } finally { pumping = false; }
+  }
+  // Sorts out a save whose reply was lost. True once it is known whether it needs sending again.
+  async function settle(o) {
+    if (REPEATABLE[o.type]) { o.state = 'wait'; return true; }
+    try {
+      const j = await timed((signal) => fetchFeed(store.get('api'), store.get('key'), '', signal), 45000);
+      if (!j.ok) throw new Error(j.error);
+      BASE = j; saveFeed(j); loadSeq++; lastLoad = Date.now();
+    } catch (e) { o.tries++; syncLabel(); again(Math.min(60000, 1500 * Math.pow(2, o.tries))); return false; }
+    if (landed(o)) { drop(o); DATA = project(); savedNow(); if (ASKS_CLAUDE[o.type]) $(o.type === 'food' ? '#logStatus' : '#drinkStatus').textContent = 'Added to your log.'; render(); return true; }
+    const left = (ASKS_CLAUDE[o.type] ? 60000 : 20000) - (Date.now() - o.at);   // the Sheet may still be working on it
+    if (left > 0) { DATA = project(); paint(); again(Math.min(left, 8000)); return false; }
+    o.state = 'wait'; return true;
+  }
+  async function timed(run, ms) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+    try { return await run(c.signal); } finally { clearTimeout(t); }
+  }
+  async function send(o) {
+    o.ids = allEntries(BASE).map((e) => e.id); o.count = o.type === 'drink' ? countDrink(BASE, o.body) : 0;
+    o.state = 'sent'; o.at = Date.now(); saveOps();
+    DATA = project(); syncLabel(); setHtmlSent(o);
+    let j;
+    try {
+      j = await timed((signal) => fetch(store.get('api') + '?key=' + encodeURIComponent(store.get('key')) + '&type=' + o.type, { method: 'POST', body: JSON.stringify(Object.assign({ feed: 1 }, o.body)), signal }).then((r) => r.json()), ASKS_CLAUDE[o.type] ? 90000 : 60000);
+    } catch (e) { return; }   // no clear answer: pump() checks, then tries again
+    if (!j.ok && o.type === 'delete' && /not found/i.test(j.error || '')) j = { ok: true };   // already gone
+    if (!j.ok) { failed(o, j.error || 'Something went wrong'); return; }
+    drop(o); savedNow();
+    if (o.type === 'food') $('#logStatus').textContent = j.message || 'Added to your log.';
+    if (o.type === 'drinktext') $('#drinkStatus').textContent = j.message || 'Added to your log.';
+    if (o.type === 'dinnerlog') $('#dinnerStatus').textContent = j.message || '';
+    loadSeq++; lastLoad = Date.now();   // any older refresh still on its way is now out of date
+    if (j.feed) { haveFetched = true; early = null; apply(j.feed); } else await load();
+  }
+  // The delete button on a row goes away while that row is being sent
+  function setHtmlSent(o) { if (o.type === 'food' || o.type === 'drinktext') renderSel(); }
+  function savedNow() { savedUntil = Date.now() + 2500; setTimeout(() => { if (DATA) syncLabel(); }, 2600); }
+  // The Sheet said no: put the screen back and say why
+  function failed(o, why) {
+    if (o.type === 'food') { o.state = 'failed'; o.err = why; saveOps(); $('#logStatus').textContent = ''; }
+    else {
+      drop(o);
+      if (o.type === 'drinktext') { if (!$('#drinkNote').value) $('#drinkNote').value = o.body.text; $('#drinkStatus').textContent = why; }
+      else toast('That did not save, so it has been put back. ' + why);
+      if (o.type === 'dinnerlog' && dinner && dinner.date === o.body.date) { dinner.logged = false; saveDinner(); }
+    }
+    DATA = project(); paint();
+  }
+  // Planning dinner reads the Sheet, so let recent taps reach it first
+  async function saved() { for (let i = 0; i < 60 && !DEMO && ops.some((o) => o.state !== 'failed'); i++) await new Promise((r) => setTimeout(r, 250)); }
 
   // ---------- v3: recipes (name, kcal, protein g) ----------
+  // carbs, fat, fv and quality must match LUNCHES and DRINKS in Code.gs: they fill the screen until the Sheet replies
   const RECIPES = [
     { id: 'smoothie', name: 'Morning smoothie', kcal: 627, protein: 67, fibre: 11, items: [['Whey protein 71.7 g', 271, 54], ['Creatine 6.5 g', 0, 0], ['Oats 40 g', 150, 4.5], ['Banana', 95, 1], ['0% Greek yoghurt 50 g', 28, 5], ['Frozen berries 80 g', 30, 1], ['Ground flaxseed 10 g', 53, 2]] },
-    { id: 'a', name: 'Lunch A: tuna and rice', kcal: 565, protein: 60, fibre: 5, items: [['White rice 80 g, dry', 285, 6], ['John West tuna, 2 cans (102 g drained each)', 216, 51], ['Steam veg, 1 bag', 64, 3]] },
-    { id: 'b', name: 'Lunch B: salmon and lentils', kcal: 582, protein: 71, fibre: 12, items: [['Pink salmon, 213 g tin', 258, 48], ['Lentils 80 g, dry', 260, 20], ['Steam veg, 1 bag', 64, 3]] }
+    { id: 'a', name: 'Lunch A: tuna and rice', kcal: 565, protein: 60, carbs: 73, fat: 2, fibre: 5, fv: 2, quality: 4, items: [['White rice 80 g, dry', 285, 6], ['John West tuna, 2 cans (102 g drained each)', 216, 51], ['Steam veg, 1 bag', 64, 3]] },
+    { id: 'b', name: 'Lunch B: salmon and lentils', kcal: 582, protein: 71, carbs: 50, fat: 9, fibre: 12, fv: 2, quality: 5, items: [['Pink salmon, 213 g tin', 258, 48], ['Lentils 80 g, dry', 260, 20], ['Steam veg, 1 bag', 64, 3]] }
   ];
   const ICOL = ['#7c4dff', '#00b8d4', '#ffab00', '#ffd600', '#2979ff', '#f50057', '#8d6e63'];
-  const DRINKS = [['pint', 'Pint', '4% · 2.3 units', 2.3, 180], ['spirit', 'Spirit, sugar-free mixer', 'single · 1 unit', 1, 55]];
+  const DRINKS = [['pint', 'Pint', '4% · 2.3 units', 2.3, 180, 1, 15], ['spirit', 'Spirit, sugar-free mixer', 'single · 1 unit', 1, 55, 0, 0]];
   const WEEK_UNITS = 14, FULL_DAY_KCAL = 1600;
   let monthOff = 0;
 
@@ -755,7 +961,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     $('#dPrev').disabled = ago >= BACK_DAYS; $('#dNext').disabled = !past;
     const list = past ? entriesFor(t.date) : [];
     $('#daylist').hidden = !list.length;
-    $('#daylist').innerHTML = list.map((e) => `<div><span>${esc(e.description)}</span><span class="mono">${n0(e.calories)} kcal · ${n0(e.protein)} g${scoreTag(e)}</span></div>`).join('');
+    $('#daylist').innerHTML = list.filter((e) => !e.pend || e.pend === 'save').map((e) => `<div><span>${esc(e.description)}</span><span class="mono">${n0(e.calories)} kcal · ${n0(e.protein)} g${scoreTag(e)}</span></div>`).join('');
     $('#sring').innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="Score ${s ?? 0} out of 100${u ? ', ' + u1(u) + ' units of alcohol' : ''}">` +
       (u ? `<circle cx="100" cy="100" r="93" fill="none" stroke="#ff3d63" stroke-width="${ringW(u) * 2}"/>` : '') + arcs +
       (u ? `<g aria-hidden="true"><circle cx="165.8" cy="34.2" r="11" fill="#0e3b2c" stroke="#ff3d63" stroke-width="1.5"/><text x="165.8" y="37.2" text-anchor="middle" style="font:700 ${u >= 10 ? 7 : 8.5}px var(--f-mono);fill:#ff3d63">${u1(u)}</text></g>` : '') +
@@ -791,16 +997,16 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     let week = 0, free = 0;
     for (let d = start; d <= end; d = addDays(d, 1)) { const u = unitsOf(by[d]); week += u; if (!u && by[d]) free++; }
     const off = (D.version || 0) < 3 ? ' disabled' : '';
-    $('#drinks').innerHTML = `<div class="units num">${u1(week)}<small>of ${WEEK_UNITS} units</small></div><div class="meter" role="img" aria-label="${u1(week)} of ${WEEK_UNITS} units"><i style="width:${Math.min(week / WEEK_UNITS, 1) * 100}%"></i></div>` +
+    setHtml($('#drinks'), `<div class="units num">${u1(week)}<small>of ${WEEK_UNITS} units</small></div><div class="meter" role="img" aria-label="${u1(week)} of ${WEEK_UNITS} units"><i style="width:${Math.min(week / WEEK_UNITS, 1) * 100}%"></i></div>` +
       DRINKS.map(([id, name, sub]) => { const n = (t.drinks && t.drinks[id]) || 0; return `<div class="drow"><div class="nm">${name}<span>${sub}</span></div><button data-drink="${id}" data-n="-1" aria-label="Remove one ${name}"${n && !off ? '' : ' disabled'}>−</button><b>${n}</b><button data-drink="${id}" data-n="1" aria-label="Add one ${name}"${off}>+</button></div>`; }).join('') +
-      `<div class="sub" style="font-size:12px;color:var(--muted)">${day === today ? '' : 'The + and − buttons change ' + dayWord(day) + '. '}Drink-free days ${day === today || end === today ? 'this week' : 'that week'}: ${free}</div>`;
+      `<div class="sub" style="font-size:12px;color:var(--muted)">${day === today ? '' : 'The + and − buttons change ' + dayWord(day) + '. '}Drink-free days ${day === today || end === today ? 'this week' : 'that week'}: ${free}</div>`);
   }
 
   function renderLunch(D, t) {
     const off = (D.version || 0) < 3;
     $('#lunchH').textContent = t.date === D.today ? 'Lunch today' : 'Lunch, ' + dayWord(t.date);
-    $('#lunch').innerHTML = RECIPES.filter((r) => r.id !== 'smoothie').map((r) => { const on = t.lunch === r.id; return `<button class="lunch" data-lunch="${r.id}" aria-pressed="${on}"${off ? ' disabled' : ''}><span class="tick">${on ? '✓' : ''}</span><span><b>${r.name}</b><span class="s">${r.kcal} kcal · ${r.protein} g protein · ${r.fibre} g fibre</span></span></button>`; }).join('') +
-      `<div style="font-size:12px;color:var(--muted)">${off ? 'These buttons switch on once the new Code.gs is deployed.' : 'Had something else? Leave both unticked and log it below.'}</div>`;
+    setHtml($('#lunch'), RECIPES.filter((r) => r.id !== 'smoothie').map((r) => { const on = t.lunch === r.id; return `<button class="lunch" data-lunch="${r.id}" aria-pressed="${on}"${off ? ' disabled' : ''}><span class="tick">${on ? '✓' : ''}</span><span><b>${r.name}</b><span class="s">${r.kcal} kcal · ${r.protein} g protein · ${r.fibre} g fibre</span></span></button>`; }).join('') +
+      `<div style="font-size:12px;color:var(--muted)">${off ? 'These buttons switch on once the new Code.gs is deployed.' : 'Had something else? Leave both unticked and log it below.'}</div>`);
   }
 
   function renderRecipes() {
@@ -832,23 +1038,15 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
       pts, line, type: 'dots', zero: false, fmt: (v) => v.toFixed(1) + ' kg' });
   }
 
-  async function act(type, body) {
-    const s = $('#actStatus'); s.textContent = '';
-    document.querySelectorAll('[data-drink], [data-lunch]').forEach((b) => (b.disabled = true));
-    try { await post(type, Object.assign({ date: selDate() }, body)); await reload(); }
-    catch (e) { render(); s.textContent = e.message; alert(e.message); }
-  }
-  $('#drinks').addEventListener('click', (ev) => { const b = ev.target.closest('[data-drink]'); if (b) act('drink', { drink: b.dataset.drink, n: +b.dataset.n }); });
-  $('#lunch').addEventListener('click', (ev) => { const b = ev.target.closest('[data-lunch]'); if (b) act('lunch', { which: b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.lunch }); });
+  $('#drinks').addEventListener('click', (ev) => { const b = ev.target.closest('[data-drink]'); if (b) tap('drink', { drink: b.dataset.drink, n: +b.dataset.n, date: selDate() }); });
+  $('#lunch').addEventListener('click', (ev) => { const b = ev.target.closest('[data-lunch]'); if (!b) return; const which = b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset.lunch; tap('lunch', { which, date: selDate() }); const k = which && $('#lunch [data-lunch="' + which + '"] .tick'); if (k) k.classList.add('pop'); });
   $('#tiles').addEventListener('click', (ev) => { if (ev.target.closest('#qBtn')) { showMore = !showMore; renderDay(); } });
-  $('#drinkAdd').addEventListener('click', async () => {
-    const text = $('#drinkNote').value.trim(), out = $('#drinkStatus'), b = $('#drinkAdd');
+  $('#drinkAdd').addEventListener('click', () => {
+    const text = $('#drinkNote').value.trim(), out = $('#drinkStatus');
     if (!text) { out.textContent = 'Type what you had first.'; return; }
-    if (!DEMO && (DATA.version || 0) < 3) { out.textContent = 'This switches on once the new Code.gs is deployed.'; return; }
-    b.disabled = true; out.textContent = 'Asking Claude...';
-    try { const r = await post('drinktext', { text, date: selDate() }); out.textContent = r.message; $('#drinkNote').value = ''; await reload(); }
-    catch (e) { out.textContent = e.message; }
-    b.disabled = false;
+    if (!tap('drinktext', { text, date: selDate() })) return;
+    $('#drinkNote').value = '';
+    if (!DEMO) out.textContent = 'Got it. Claude is adding it up, you can carry on.';
   });
   $('#pastToday').addEventListener('click', () => { showDay(DATA.today); $('#today').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
   $('#dPrev').addEventListener('click', () => showDay(addDays(viewDate || DATA.today, -1)));
@@ -904,13 +1102,14 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   $('#dinnerBtn').addEventListener('click', async () => {
     const text = $('#dinnerNote').value.trim(), out = $('#dinnerStatus'), b = $('#dinnerBtn');
     if (!text) { out.textContent = 'Type what you are having first, e.g. chicken and rice.'; return; }
-    b.disabled = true; out.textContent = 'Working out your portions...';
+    b.disabled = true; out.innerHTML = '<span class="spin"></span> Working out your portions...';
     try {
-      const day = selDate(), r = await post('dinner', { text, feed: 0, date: day });
+      await saved();
+      const day = selDate(), r = await post('dinner', { text, date: day });
       dinner = { date: r.date || day, request: text, plan: r.plan, after: r.after, targets: r.targets, logged: false,
         turns: [{ text, plan: r.plan }], chat: [{ me: true, text }, { text: r.plan.reply || 'Here is your plan.' }] };
       $('#dinnerNote').value = '';
-      saveDinner(); out.textContent = ''; render();
+      saveDinner(); out.textContent = ''; paint();
       $('#dinnerPlan').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (e) { out.textContent = deployMsg(e); }
     b.disabled = false;
@@ -920,14 +1119,15 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     const f = $('#dinnerReply'), b = $('#replyBtn'), out = $('#dinnerStatus'), text = f ? f.value.trim() : '';
     if (!dinner || !f) return;
     if (!text) { out.textContent = 'Type or say your reply first, e.g. I don\'t have broccoli.'; return; }
-    stopMic(); b.disabled = true; f.disabled = true; out.textContent = 'Updating the plan...';
+    stopMic(); b.disabled = true; f.disabled = true; out.innerHTML = '<span class="spin"></span> Updating the plan...';
     try {
+      await saved();
       const turns = (dinner.turns || [{ text: dinner.request, plan: dinner.plan }]).slice(-6);
-      const r = await post('dinner', { text, turns, feed: 0, date: dinner.date });
+      const r = await post('dinner', { text, turns, date: dinner.date });
       dinner.plan = r.plan; dinner.after = r.after; dinner.targets = r.targets; f.value = '';
       dinner.turns = turns.concat([{ text, plan: r.plan }]).slice(-6);
       dinner.chat = (dinner.chat || []).concat([{ me: true, text }, { text: r.plan.reply || 'Plan updated.' }]).slice(-12);
-      saveDinner(); out.textContent = ''; render();
+      saveDinner(); out.textContent = ''; paint();
       const c = $('#dinnerPlan .dchat'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     } catch (e) { out.textContent = deployMsg(e); if (f) { f.disabled = false; } b.disabled = false; }
   }
@@ -963,13 +1163,11 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   $('#dinnerPlan').addEventListener('click', async (ev) => {
     if (ev.target.closest('#replyMic')) { startMic($('#replyMic'), $('#dinnerReply')); return; }
     if (ev.target.closest('#replyBtn')) { sendReply(); return; }
-    if (ev.target.closest('#dinnerClear')) { stopMic(); dinner = null; saveDinner(); $('#dinnerStatus').textContent = ''; render(); return; }
+    if (ev.target.closest('#dinnerClear')) { stopMic(); dinner = null; saveDinner(); $('#dinnerStatus').textContent = ''; paint(); return; }
     const b = ev.target.closest('#dinnerLog'); if (!b || !dinner || dinner.logged) return;
-    b.disabled = true; $('#dinnerStatus').textContent = 'Logging...';
-    try {
-      stopMic(); const r = await post('dinnerlog', { plan: dinner.plan, date: dinner.date });
-      dinner.logged = true; saveDinner(); $('#dinnerStatus').textContent = r.message; await reload(); render();
-    } catch (e) { b.disabled = false; $('#dinnerStatus').textContent = deployMsg(e); }
+    stopMic(); $('#dinnerStatus').textContent = '';
+    dinner.logged = true; saveDinner();
+    if (!tap('dinnerlog', { plan: dinner.plan, date: dinner.date })) { dinner.logged = false; saveDinner(); paint(); }
   });
 
   // ---------- render ----------
@@ -978,9 +1176,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   function render() {
     const D = DATA, T = D.targets, today = D.today;
     charts.length = 0;
-    $('#dateLabel').textContent = parse(today).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-    $('#modeHome').setAttribute('aria-pressed', D.mode !== 'travel');
-    $('#modeTravel').setAttribute('aria-pressed', D.mode === 'travel');
+    renderTop();
     if (DEMO && $('#banner').hidden) showBanner('<b>Example data.</b> These numbers are made up so you can see the layout. Add your Apps Script URL and key under Connection to load your own.');
     if (!DEMO) $('#banner').hidden = true;
 
@@ -988,6 +1184,21 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     later(() => { renderRecipes(); renderMonth(); renderStrength(); renderRecent(); renderLong(); });
     drawn = true; footer();
   }
+
+  function renderTop() {
+    syncLabel();
+    $('#modeHome').setAttribute('aria-pressed', DATA.mode !== 'travel');
+    $('#modeTravel').setAttribute('aria-pressed', DATA.mode === 'travel');
+  }
+  // v4.1: the quick redraw after a tap. Only the parts a tap can change; the charts stay as they are.
+  let monthId = 0;
+  function paint() {
+    renderTop();
+    renderWeek(DATA, DATA.targets, Object.fromEntries(DATA.food.map((f) => [f.date, f]))); renderSel();
+    const id = ++monthId;
+    requestAnimationFrame(() => setTimeout(() => { if (id === monthId) renderMonth(); }, 0));
+  }
+  const setHtml = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
 
   // v3.8: everything that follows the day picked with ‹ › or the week dots: score, food log, lunch, dinner, drinks
   function renderSel() {
@@ -1002,8 +1213,16 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
     $('#logBtn').textContent = past ? 'Log it to ' + dayWord(day) : 'Log it';
     const src = { photo: 'Photo', 'photo+text': 'Photo+text', text: 'Text', default: 'Default', lunch: 'Lunch', drink: 'Drink', dinner: 'Dinner' };
     const list = entriesFor(day);
-    $('#entries').innerHTML = list.map((e) => `<li><span class="t">${esc(e.time)}</span><div class="d"><div>${esc(e.description)}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || '')}</div></div><div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div>${scoreTag(e)}${e.id ? `<button class="del" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.description)}">✕</button>` : '<span></span>'}</li>`).join('') ||
-      `<li style="display:block;color:var(--muted);font-size:13px">Nothing logged ${past ? 'for ' + esc(dayWord(day)) : 'yet today'}.</li>`;
+    const row = (e) => {
+      const wait = e.pend === 'ai', bad = e.pend === 'failed', d = esc(e.description);
+      const sub = bad ? esc(e.err || 'Could not save this.') : wait ? (e.source === 'drink' ? 'Claude is adding up the drinks' : 'Claude is working out the calories') : (e.source === 'drink' || e.source === 'lunch' ? '' : esc(e.note || ''));
+      const nums = wait || bad ? '<div class="k"></div>' : `<div class="k">${n0(e.calories)} kcal<span>${n0(e.protein)} g P</span></div>`;
+      const mark = bad ? `<button class="again" data-again="${e.oid}">Try again</button>` : wait ? '<span class="spin" role="img" aria-label="Working"></span>' : scoreTag(e);
+      const del = e.sent || (e.pend && !e.id) ? '<span style="width:30px"></span>' : e.id ? `<button class="del" data-id="${esc(e.id)}" aria-label="Delete ${d}">✕</button>` : '<span></span>';
+      return `<li class="${bad ? 'failed' : e.pend ? 'pend' : ''}"><span class="t">${esc(e.time)}</span><div class="d"><div>${d}</div><div><span class="tag">${src[e.source] || esc(e.source)}</span>${sub}</div></div>${nums}${mark}${del}</li>`;
+    };
+    setHtml($('#entries'), list.map(row).join('') ||
+      `<li style="display:block;color:var(--muted);font-size:13px">Nothing logged ${past ? 'for ' + esc(dayWord(day)) : 'yet today'}.</li>`);
     $('#fsKey').hidden = !list.length;
   }
 
@@ -1391,10 +1610,7 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   const savedLong = store.get('long');
   if (savedLong === 'all' || savedLong === '1y') { longMode = savedLong; document.querySelectorAll('#longRange button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.l === savedLong)); }
 
-  async function setMode(m) {
-    if (!DATA || DATA.mode === m) return;
-    try { await post('mode', { mode: m }); await reload(); } catch (e) { $('#logStatus').textContent = e.message; }
-  }
+  function setMode(m) { if (DATA && DATA.mode !== m) tap('mode', { mode: m }); }
   $('#modeHome').addEventListener('click', () => setMode('home'));
   $('#modeTravel').addEventListener('click', () => setMode('travel'));
 
@@ -1415,26 +1631,27 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
   $('#photoLib').addEventListener('change', onPhoto);
   function clearLog() { photoB64 = ''; $('#photo').value = ''; $('#photoLib').value = ''; $('#thumb').hidden = true; $('#note').value = ''; }
   $('#clearBtn').addEventListener('click', () => { clearLog(); $('#logStatus').textContent = ''; });
-  $('#logBtn').addEventListener('click', async () => {
+  $('#logBtn').addEventListener('click', () => {
     const note = $('#note').value.trim();
     if (!photoB64 && !note) { $('#logStatus').textContent = 'Add a photo, some text, or both.'; return; }
-    const btn = $('#logBtn'); btn.disabled = true; $('#logStatus').textContent = 'Asking Claude...';
-    try { const r = await post('food', { image: photoB64, note, date: selDate() }); $('#logStatus').textContent = r.message; clearLog(); await reload(); }
-    catch (e) { $('#logStatus').textContent = e.message; }
-    btn.disabled = false;
+    if (!tap('food', { image: photoB64, note, date: selDate() })) return;
+    clearLog();
+    if (!DEMO) $('#logStatus').textContent = 'Got it. Claude is working out the numbers, you can carry on.';
   });
-  $('#entries').addEventListener('click', async (ev) => {
+  $('#entries').addEventListener('click', (ev) => {
+    const again = ev.target.closest('.again');
+    if (again) { retryOp(again.dataset.again); return; }
     const b = ev.target.closest('.del'); if (!b) return;
     if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Delete'; setTimeout(() => { if (b.isConnected) { b.classList.remove('arm'); b.textContent = '✕'; } }, 3000); return; }
-    b.disabled = true;
-    try { await post('delete', { id: b.dataset.id }); await reload(); } catch (e) { $('#logStatus').textContent = e.message; }
+    tap('delete', { id: b.dataset.id });
   });
-  async function reload() { if (DEMO) { render(); } else if (posted) { posted = false; } else { await load(); } }
+  document.addEventListener('touchstart', () => {}, { passive: true });   // iPhone only shows the pressed look when something listens for touches
 
   $('#apiUrl').value = store.get('api'); $('#apiKey').value = store.get('key');
-  $('#saveConn').addEventListener('click', () => { store.set('api', $('#apiUrl').value.trim()); store.set('key', $('#apiKey').value.trim()); store.set('demo', '0'); $('#banner').hidden = true; haveFetched = true; early = null; haveLive = false; drawn = false; load(); });
+  $('#saveConn').addEventListener('click', () => { store.set('api', $('#apiUrl').value.trim()); store.set('key', $('#apiKey').value.trim()); store.set('demo', '0'); $('#banner').hidden = true; haveFetched = false; early = null; haveLive = false; drawn = false; load(); });
   $('#useDemo').addEventListener('click', () => { store.set('demo', '1'); drawn = false; load(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !DEMO && Date.now() - lastLoad > 30000) load(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden || DEMO) return; pump(); if (Date.now() - lastLoad > 30000) load(); });
+  addEventListener('online', () => pump());
 
   // ---------- example data ----------
   function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
@@ -1646,7 +1863,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       const fresh = await res.clone().text();
       const saved = await caches.match('index.html');
       if (saved && (await saved.text()) !== fresh) {
-        await (await caches.open('fuel-v3.9')).put('index.html', res);
+        await (await caches.open('fuel-v4.1')).put('index.html', res);
         showUpdate();
       }
     } catch (e) {} finally { checking = false; }
