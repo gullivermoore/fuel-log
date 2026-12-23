@@ -1,6 +1,6 @@
 // Fuel Log: open the app from the phone's own copy, then check for a newer one in the background.
 // Your data never passes through here: requests to Google Apps Script are left alone.
-const CACHE = 'fuel-v4.1';   // v4.1 (22 Dec 2026): new name clears old copies; must match the name in index.html's update check
+const CACHE = 'fuel-v4.2';   // v4.2 (23 Dec 2026): new name clears old copies; must match the name in index.html's update check
 const PAGE = './index.html';
 
 self.addEventListener('install', (e) => {
