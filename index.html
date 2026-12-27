@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v4.1. Every tap (Home or Travel, lunch, drinks, delete, log a meal, log dinner) changes the screen at once and is saved to the Sheet in the background; see "instant taps" below. v3.9: Log a meal has Camera and Library buttons, for a photo plus notes (the shortcut now logs a photo with no text box). v3.8: going back a day moves the food log, lunch, dinner and drinks to that day too. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
+/* Fuel Log v4.2. Log a meal has a Speak button: say the meal, check the words in the box, then Log it. v4.1: every tap (Home or Travel, lunch, drinks, delete, log a meal, log dinner) changes the screen at once and is saved to the Sheet in the background; see "instant taps" below. v3.9: Log a meal has Camera and Library buttons, for a photo plus notes (the shortcut now logs a photo with no text box). v3.8: going back a day moves the food log, lunch, dinner and drinks to that day too. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -414,8 +414,11 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 .dreply textarea { min-height: 48px; }
 .dask { display: grid; gap: 10px; }
 .dask[hidden] { display: none; }
+/* v4.2: Camera, Library and Speak side by side */
+.addrow .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; justify-content: center; }
+@media (max-width: 350px) { .addrow { gap: 6px; } .addrow .btn { gap: 5px; font-size: 13px; } }
 .mic { width: 46px; height: 44px; padding: 0; justify-content: center; font-size: 19px; }
-.mic.live { background: var(--bad); color: #fff; animation: micp 1.2s ease-in-out infinite; }
+.mic.live, #noteMic.live { background: var(--bad); color: #fff; animation: micp 1.2s ease-in-out infinite; }
 @keyframes micp { 50% { opacity: .65; } }
 .vhint { font-size: 12px; color: var(--muted); }
 
@@ -486,8 +489,8 @@ button, .btn, label.btn { touch-action: manipulation; }
   <div class="colR">
   <section class="card log" id="logCard" aria-label="Log a meal">
     <div class="pastbar" id="pastBar" hidden><span id="pastText"></span><button id="pastToday">Back to today</button></div>
-    <div class="head"><h3 id="logH">Log a meal</h3><span class="eyebrow">Photo, text, or both</span></div>
-    <div class="row">
+    <div class="head"><h3 id="logH">Log a meal</h3><span class="eyebrow">Photo, voice or text</span></div>
+    <div class="row addrow">
       <label class="btn accent" for="photo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
         Camera
@@ -496,11 +499,15 @@ button, .btn, label.btn { touch-action: manipulation; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>
         Library
       </label>
+      <button class="btn" id="noteMic" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span>Speak</span>
+      </button>
       <input id="photo" type="file" accept="image/*" capture="environment" hidden>
       <input id="photoLib" type="file" accept="image/*" hidden>
       <img id="thumb" class="thumb" alt="Meal photo preview" hidden>
     </div>
-    <textarea id="note" placeholder="Optional details, e.g. 100g rice, 200g chicken breast, drizzle of olive oil"></textarea>
+    <textarea id="note" placeholder="Type or speak, e.g. 100g rice, 200g chicken breast, drizzle of olive oil"></textarea>
     <div class="row"><button class="btn primary" id="logBtn">Log it</button><button class="btn" id="clearBtn">Clear</button></div>
     <div class="status" id="logStatus" aria-live="polite"></div>
     <ul class="entries" id="entries" aria-label="Entries for the day"></ul>
@@ -670,7 +677,7 @@ button, .btn, label.btn { touch-action: manipulation; }
     pump();
   }
   function footer() {
-    $('#foot').textContent = 'v4.1 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
+    $('#foot').textContent = 'v4.2 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
   }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
@@ -1090,7 +1097,7 @@ button, .btn, label.btn { touch-action: manipulation; }
     const nr = $('#dinnerReply');
     if (nr && keep) nr.value = keep;
     if (nr && hadFocus) nr.focus();
-    if (rec && recBtn && recBtn.id === 'replyMic' && $('#replyMic')) { recBtn = $('#replyMic'); recBtn.classList.add('live'); }
+    if (rec && recBtn && recBtn.id === 'replyMic' && $('#replyMic')) { recBtn = $('#replyMic'); micLook(recBtn, true); }
   }
   // UNCOOKED, COOKED or AS SOLD for each item (older saved plans only had "how")
   function itemState(it) {
@@ -1132,32 +1139,63 @@ button, .btn, label.btn { touch-action: manipulation; }
     } catch (e) { out.textContent = deployMsg(e); if (f) { f.disabled = false; } b.disabled = false; }
   }
 
-  // ---------- v3.5: voice ----------
+  // ---------- v3.5: voice, v4.2: also in Log a meal ----------
   // Uses the browser's own speech recognition where it works. iPhone Home Screen apps often block it,
-  // so if it fails once the mic button switches to the keyboard's dictation mic and remembers that.
+  // so if it is refused the mic buttons switch to the keyboard's dictation mic and remember that.
+  // Words only ever go into the text box: nothing is sent until Log it, Plan it or Send is tapped.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} } }
-  function keyboardVoice(field, msg) {
+  const MICS = { noteMic: ['#logStatus', 'Log it'], dinnerMic: ['#dinnerStatus', 'Plan it'], replyMic: ['#dinnerStatus', 'Send'] };
+  let micDone = null;   // ends the current listen, even if the phone never says it has stopped
+  function stopMic() { if (rec) { const mine = rec; try { rec.stop(); } catch (e) {} setTimeout(() => { if (rec === mine) micDone(); }, 1500); } }
+  function dropMic() { if (rec) { const mine = rec; micDone(true); try { mine.abort(); } catch (e) {} } }   // stop now and ignore anything still on its way
+  function micLook(btn, on) {
+    btn.classList.toggle('live', on);
+    if (btn.id === 'noteMic') btn.querySelector('span').textContent = on ? 'Stop' : 'Speak';
+  }
+  function growNote() { const f = $('#note'); f.style.height = ''; if (f.value && f.scrollHeight > f.clientHeight) f.style.height = f.scrollHeight + 4 + 'px'; }
+  function keyboardVoice(btn, field, msg) {
+    const [out, next] = MICS[btn.id];
     field.focus();
-    $('#dinnerStatus').textContent = msg || 'Tap the 🎤 on your keyboard (bottom right) and speak. Then tap Send.';
+    $(out).textContent = msg || 'Tap the 🎤 on your keyboard (bottom right) and speak. Check the words, then tap ' + next + '.';
   }
   function startMic(btn, field) {
-    if (rec) { stopMic(); return; }
-    if (!SR || store.get('voice') === 'keyboard') { keyboardVoice(field); return; }
-    const base = field.value.trim() ? field.value.trim() + ' ' : '';
-    let got = false;
-    try { rec = new SR(); } catch (e) { store.set('voice', 'keyboard'); keyboardVoice(field); return; }
-    rec.lang = 'en-GB'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-    rec.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; ($('#' + field.id) || field).value = base + t.trim(); got = true; };
-    rec.onerror = (e) => {
-      if (e.error === 'no-speech' || e.error === 'aborted') { $('#dinnerStatus').textContent = 'Did not catch that. Tap the mic and try again.'; return; }
-      store.set('voice', 'keyboard');
-      keyboardVoice(field, 'Voice input is blocked in the Home Screen app, so use the 🎤 on your keyboard (bottom right) instead. The mic button will open it from now on.');
+    if (rec) { const same = recBtn && recBtn.id === btn.id; if (same) { stopMic(); return; } dropMic(); }
+    if (!SR || store.get('voice2') === 'keyboard') { keyboardVoice(btn, field); return; }
+    const [out, next] = MICS[btn.id], base = field.value.trim() ? field.value.trim() + ' ' : '';
+    let got = false, heard = false, timer = 0, mine;
+    const blocked = () => {
+      store.set('voice2', 'keyboard');
+      keyboardVoice(btn, field, 'This app is not allowed to listen directly, so tap the text box, then the 🎤 on your keyboard (bottom right), and speak. From now on this button opens the keyboard for you.');
     };
-    rec.onend = () => { rec = null; btn.classList.remove('live'); if (recBtn) recBtn.classList.remove('live'); if (got) $('#dinnerStatus').textContent = 'Check the words, then tap ' + (btn.id === 'replyMic' ? 'Send.' : 'Plan it.'); };
-    try { rec.start(); btn.classList.add('live'); recBtn = btn; $('#dinnerStatus').textContent = 'Listening... tap the mic again when you have finished.'; }
-    catch (e) { rec = null; store.set('voice', 'keyboard'); keyboardVoice(field); }
+    try { mine = new SR(); } catch (e) { blocked(); return; }
+    const done = (quiet) => {
+      clearTimeout(timer); if (rec !== mine) return;
+      rec = null; micDone = null; micLook(btn, false); if (recBtn) micLook(recBtn, false);
+      if (!quiet) $(out).textContent = got ? 'Check the words, then tap ' + next + '.' : 'Did not catch that. Tap the mic and try again, or use the 🎤 on your keyboard.';
+    };
+    const wait = (ms) => { clearTimeout(timer); timer = setTimeout(() => { if (rec !== mine) return; if (heard) stopMic(); else { dropMic(); $(out).textContent = 'The microphone did not start. Tap the text box and use the 🎤 on your keyboard instead.'; } }, ms); };
+    mine.lang = 'en-GB'; mine.interimResults = true; mine.maxAlternatives = 1;
+    mine.continuous = btn.id === 'noteMic';   // a meal is often said with pauses, so keep listening until Stop
+    mine.onstart = () => { if (rec !== mine) return; heard = true; $(out).textContent = 'Listening... tap ' + (btn.id === 'noteMic' ? 'Stop' : 'the mic again') + ' when you have finished.'; wait(30000); };
+    mine.onresult = (e) => {
+      if (rec !== mine) return;
+      const t = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); if (!t) return;
+      const f = $('#' + field.id) || field; f.value = base + t; got = heard = true; wait(30000);
+      if (f.id === 'note') growNote();
+    };
+    mine.onerror = (e) => {
+      if (rec !== mine) return;
+      if (/not-allowed|language-not-supported/.test(e.error)) { done(true); blocked(); return; }
+      done();
+    };
+    mine.onend = () => done();
+    rec = mine; recBtn = btn; micDone = done;
+    try { mine.start(); micLook(btn, true); $(out).textContent = 'Starting the microphone...'; wait(20000); }   // 20 s leaves time to answer the permission question
+    catch (e) { done(true); blocked(); }
   }
+  $('#noteMic').addEventListener('click', () => startMic($('#noteMic'), $('#note')));
+  $('#note').addEventListener('input', () => { if (rec && recBtn && recBtn.id === 'noteMic') { dropMic(); $('#logStatus').textContent = 'Stopped listening so you can edit. Tap Log it when it looks right.'; } growNote(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopMic(); });
   $('#dinnerMic').addEventListener('click', () => startMic($('#dinnerMic'), $('#dinnerNote')));
 
   $('#dinnerPlan').addEventListener('click', async (ev) => {
@@ -1629,7 +1667,7 @@ button, .btn, label.btn { touch-action: manipulation; }
   };
   $('#photo').addEventListener('change', onPhoto);
   $('#photoLib').addEventListener('change', onPhoto);
-  function clearLog() { photoB64 = ''; $('#photo').value = ''; $('#photoLib').value = ''; $('#thumb').hidden = true; $('#note').value = ''; }
+  function clearLog() { if (recBtn && recBtn.id === 'noteMic') dropMic(); photoB64 = ''; $('#photo').value = ''; $('#photoLib').value = ''; $('#thumb').hidden = true; $('#note').value = ''; growNote(); }
   $('#clearBtn').addEventListener('click', () => { clearLog(); $('#logStatus').textContent = ''; });
   $('#logBtn').addEventListener('click', () => {
     const note = $('#note').value.trim();
@@ -1863,7 +1901,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       const fresh = await res.clone().text();
       const saved = await caches.match('index.html');
       if (saved && (await saved.text()) !== fresh) {
-        await (await caches.open('fuel-v4.1')).put('index.html', res);
+        await (await caches.open('fuel-v4.2')).put('index.html', res);
         showUpdate();
       }
     } catch (e) {} finally { checking = false; }
