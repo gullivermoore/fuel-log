@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap"></noscript>
 <style>
-/* Fuel Log v4.2. Log a meal has a Speak button: say the meal, check the words in the box, then Log it. v4.1: every tap (Home or Travel, lunch, drinks, delete, log a meal, log dinner) changes the screen at once and is saved to the Sheet in the background; see "instant taps" below. v3.9: Log a meal has Camera and Library buttons, for a photo plus notes (the shortcut now logs a photo with no text box). v3.8: going back a day moves the food log, lunch, dinner and drinks to that day too. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
+/* Fuel Log v4.3. Home, Travel or None at the top: None means no standard breakfast is added (needs back end v4.3, and the button stays hidden until it is deployed). v4.2: Log a meal has a Speak button: say the meal, check the words in the box, then Log it. v4.1: every tap (Home or Travel, lunch, drinks, delete, log a meal, log dinner) changes the screen at once and is saved to the Sheet in the background; see "instant taps" below. v3.9: Log a meal has Camera and Library buttons, for a photo plus notes (the shortcut now logs a photo with no text box). v3.8: going back a day moves the food log, lunch, dinner and drinks to that day too. One column on phones, two when wide: score today > week > log > lunch, dinner and drinks > month > strength > trends > year > recipes. */
 :root {
   --bg: #f3f4f1; --surface: #ffffff; --surface-2: #eceee9; --surface-3: #e2e5df;
   --ink: #0e1210; --ink-2: #48514c; --muted: #7c857f; --line: rgb(14 18 16 / .08);
@@ -414,6 +414,14 @@ html.cover #today .tile .h, html.cover #today .tile b, html.cover #today .tile .
 .dreply textarea { min-height: 48px; }
 .dask { display: grid; gap: 10px; }
 .dask[hidden] { display: none; }
+/* v4.3: room for three breakfast buttons beside the title on a phone */
+.logo { flex: none; }
+@media (max-width: 639px) {
+  .top-in { gap: 8px; }
+  .top .seg { flex: none; gap: 0; }
+  .top .seg button, html.cover .top .seg button { padding-left: 8px; padding-right: 8px; }
+  .brand .eyebrow { font-size: 10px; letter-spacing: .02em; }
+}
 /* v4.2: Camera, Library and Speak side by side */
 .addrow .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; justify-content: center; }
 @media (max-width: 350px) { .addrow { gap: 6px; } .addrow .btn { gap: 5px; font-size: 13px; } }
@@ -450,9 +458,10 @@ button, .btn, label.btn { touch-action: manipulation; }
 <div class="coverblock" aria-hidden="true"></div>
 <header class="top"><div class="top-in">
   <div class="brand"><span class="logo" aria-hidden="true">🥕</span><div><h1>Fuel Log</h1><span class="eyebrow" id="dateLabel"></span></div></div>
-  <div class="seg" role="group" aria-label="Daily default">
+  <div class="seg" role="group" aria-label="Standard breakfast">
     <button id="modeHome" aria-pressed="true">Home</button>
     <button id="modeTravel" aria-pressed="false">Travel</button>
+    <button id="modeNone" aria-pressed="false" hidden>None</button>
   </div>
 </div></header>
 
@@ -677,7 +686,7 @@ button, .btn, label.btn { touch-action: manipulation; }
     pump();
   }
   function footer() {
-    $('#foot').textContent = 'v4.2 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
+    $('#foot').textContent = 'v4.3 · ' + (DEMO ? 'Example data' : 'Updated ' + new Date(DATA.generated).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + (fetchSecs ? ' · fetched in ' + fetchSecs.toFixed(1) + ' s' : ''));
   }
   async function post(type, body) {
     if (DEMO) return demoPost(type, body);
@@ -744,8 +753,9 @@ button, .btn, label.btn { touch-action: manipulation; }
     const set = (d, l) => { if (d === D.today) D.todayEntries = l; else D.dayEntries[d] = l; recount(D, d); };
     const add = (e) => set(day, get(day).concat([Object.assign({ id: 'p' + o.oid, oid: o.oid, time: o.time, units: 0, pend: 'save', sent: o.state === 'sent' }, e)]));
     if (o.type === 'mode') {
-      const e = defaultEntry(D, b.mode); D.mode = b.mode;
-      D.todayEntries = get(day).filter((x) => x.source !== 'default');
+      const e = defaultEntry(D, b.mode), rest = get(day).filter((x) => x.source !== 'default'); D.mode = b.mode;
+      if (b.mode === 'none') { set(day, rest); return; }   // no standard breakfast: take today's off and add nothing
+      D.todayEntries = rest;
       add(Object.assign({}, e, { id: '', oid: o.oid, time: o.time, source: 'default' }));
     } else if (o.type === 'lunch') {
       const r = RECIPES.find((x) => x.id === b.which), rest = get(day).filter((x) => x.source !== 'lunch');
@@ -1225,8 +1235,11 @@ button, .btn, label.btn { touch-action: manipulation; }
 
   function renderTop() {
     syncLabel();
-    $('#modeHome').setAttribute('aria-pressed', DATA.mode !== 'travel');
-    $('#modeTravel').setAttribute('aria-pressed', DATA.mode === 'travel');
+    const mode = DATA.mode === 'travel' || DATA.mode === 'none' ? DATA.mode : 'home';
+    $('#modeHome').setAttribute('aria-pressed', mode === 'home');
+    $('#modeTravel').setAttribute('aria-pressed', mode === 'travel');
+    $('#modeNone').setAttribute('aria-pressed', mode === 'none');
+    $('#modeNone').hidden = !(DEMO || (DATA.version || 0) >= 4.3);   // an older back end would treat None as Home
   }
   // v4.1: the quick redraw after a tap. Only the parts a tap can change; the charts stay as they are.
   let monthId = 0;
@@ -1651,6 +1664,7 @@ button, .btn, label.btn { touch-action: manipulation; }
   function setMode(m) { if (DATA && DATA.mode !== m) tap('mode', { mode: m }); }
   $('#modeHome').addEventListener('click', () => setMode('home'));
   $('#modeTravel').addEventListener('click', () => setMode('travel'));
+  $('#modeNone').addEventListener('click', () => setMode('none'));
 
   // v3.9: Camera takes a new photo, Library picks one taken earlier (the quick shortcut logs a photo with no text)
   const onPhoto = async (ev) => {
@@ -1901,7 +1915,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       const fresh = await res.clone().text();
       const saved = await caches.match('index.html');
       if (saved && (await saved.text()) !== fresh) {
-        await (await caches.open('fuel-v4.2')).put('index.html', res);
+        await (await caches.open('fuel-v4.3')).put('index.html', res);
         showUpdate();
       }
     } catch (e) {} finally { checking = false; }
